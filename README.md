@@ -222,6 +222,8 @@ The tools:
   exports it as an `.excalidraw` file.
 - `create_drawing` makes a new drawing in your private space or in Team,
   optionally in a folder, from simple shapes and arrows or a Mermaid flowchart.
+- `list_library_items` lists the items in the Team library. Pass their IDs
+  and positions to `create_drawing` or `edit_drawing` to place copies.
 - `edit_drawing` proposes a change to a drawing: shapes, text, and arrows to
   add, change, or remove. Nothing changes until you click **Apply** on the
   drawing. `get_drawing_edit` tells the client whether you applied it.

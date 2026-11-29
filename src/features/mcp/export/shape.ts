@@ -845,12 +845,17 @@ export function curveBounds(
   return bounds
 }
 
-const pointsBounds = (points: readonly Point[]): Bounds => [
-  Math.min(...points.map(([x]) => x)),
-  Math.min(...points.map(([, y]) => y)),
-  Math.max(...points.map(([x]) => x)),
-  Math.max(...points.map(([, y]) => y)),
-]
+// A loop, not a spread: a freedraw can have more points than call arguments.
+function pointsBounds(points: readonly Point[]): Bounds {
+  const bounds: Bounds = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [x, y] of points) {
+    bounds[0] = Math.min(bounds[0], x)
+    bounds[1] = Math.min(bounds[1], y)
+    bounds[2] = Math.max(bounds[2], x)
+    bounds[3] = Math.max(bounds[3], y)
+  }
+  return bounds
+}
 
 /** The element's unrotated box: [x1, y1, x2, y2] plus its center. */
 export function absoluteCoords(element: Element, shape: Drawable[]) {

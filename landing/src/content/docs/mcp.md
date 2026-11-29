@@ -128,7 +128,8 @@ client still works, but you can't open the app.
   it in your documentation. `export_scene` exports it as an `.excalidraw`
   file. See [Export a drawing](#export-a-drawing).
 - `create_drawing` makes a new drawing in your private space or in Team,
-  optionally in a folder, from simple shapes and arrows or a Mermaid flowchart.
+  optionally in a folder. Use Team library items on their own or combine them
+  with shapes, arrows, and a Mermaid flowchart.
   Mermaid `style` lines color the nodes (`fill` and `stroke`, as hex or named colors).
 - `import_scene` makes a new drawing from a `.excalidraw` file, as
   Excalidraw's **Save to file** writes it, with its images. It takes an
@@ -136,6 +137,11 @@ client still works, but you can't open the app.
   be up to 4 MB. The server refuses a scene that Excalidraw can't open, and
   tells the client why. Images that the file does not carry show as
   placeholders.
+- `list_library_items` lists the items in your [Team library](/docs/team-library/):
+  each item's ID, name, element types, a text sample, and size. To place copies,
+  pass `libraryItems: [{ id, x, y }]` to `create_drawing` or `edit_drawing`.
+  `x` and `y` set the top-left corner of each copy. Items with images can't
+  be placed, because the library does not keep image files.
 - `edit_drawing` proposes a change to an existing drawing: shapes, text, and
   arrows to add, change, or remove. Nothing changes until you click **Apply**.
   See [Change a drawing](#change-a-drawing). `get_drawing_edit` tells the
@@ -158,6 +164,10 @@ client still works, but you can't open the app.
 Ask your AI client for a change, for example "Add a CDN in front of the API".
 The client reads the drawing and proposes the change. The drawing does not
 change yet.
+
+The client can also place items from your Team library, for example "Add a
+login form made from the library's buttons". Each copy keeps its groups, labels,
+and arrows. The library item does not change.
 
 1. Open the drawing in Excaliself. The client gives you its link. If the
    drawing is open already, the proposal shows at once.
