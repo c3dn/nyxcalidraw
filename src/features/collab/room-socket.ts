@@ -108,6 +108,11 @@ export const defineRoomSocket = (
         await leaveRoom(rooms, context.roomId, peer)
         return peer.close(LINK_DEAD_CLOSE_CODE, LINK_DEAD_CLOSE_REASON)
       }
+      // The link's permission changed during the handshake: rejoin under it.
+      if (recheck.identity.canEdit !== context.identity.canEdit) {
+        await leaveRoom(rooms, context.roomId, peer)
+        return peer.close(1000, "Rejoin")
+      }
       // The cap is checked here, not at the upgrade: a refused handshake
       // reaches the browser as an opaque 1006.
       const { status } = await joining

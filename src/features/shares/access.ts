@@ -2,6 +2,9 @@
 
 export type ShareAudience = "members" | "anyone"
 
+/** What a link's visitors may do. The drawing's own members always edit. */
+export type SharePermission = "edit" | "view"
+
 /** The one audience check, so the sign-in gate and guest eviction agree. */
 export const admitsGuests = (audience: ShareAudience) => audience === "anyone"
 

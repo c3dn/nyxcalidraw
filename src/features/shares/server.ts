@@ -9,7 +9,11 @@ import {
 import { z } from "zod"
 import { db } from "@/db"
 import { rooms } from "@/features/collab/room-registry"
-import { endLinkRoom, evictNonMembers } from "@/features/collab/room-session"
+import {
+  endLinkRoom,
+  evictNonMembers,
+  rejoinLinkVisitors,
+} from "@/features/collab/room-session"
 import { auth } from "@/lib/auth"
 import { authMiddleware } from "@/middleware/auth"
 import { admitsGuests } from "./access"
@@ -20,11 +24,13 @@ import {
   resolveShareVisit,
   type ShareResolution,
   setShareLinkAudience,
+  setShareLinkPermission,
   stopSharingDrawing,
 } from "./store"
 import { spendFailedTokenLookup } from "./token-rate-limit"
 
 const audienceSchema = z.enum(["members", "anyone"])
+const permissionSchema = z.enum(["edit", "view"])
 
 export const getDrawingShare = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -35,9 +41,21 @@ export const getDrawingShare = createServerFn({ method: "GET" })
 
 export const createShare = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ drawingId: z.string(), audience: audienceSchema }))
+  .validator(
+    z.object({
+      drawingId: z.string(),
+      audience: audienceSchema,
+      permission: permissionSchema,
+    }),
+  )
   .handler(async ({ data, context }) =>
-    createShareLink(db, context.session.user.id, data.drawingId, data.audience),
+    createShareLink(
+      db,
+      context.session.user.id,
+      data.drawingId,
+      data.audience,
+      data.permission,
+    ),
   )
 
 // Write the row before touching the room, so a socket joining in between
@@ -76,6 +94,20 @@ export const setShareAudience = createServerFn({ method: "POST" })
     )
     if (!admitsGuests(share.audience))
       await evictNonMembers(rooms, data.drawingId)
+    return share
+  })
+
+export const setSharePermission = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ drawingId: z.string(), permission: permissionSchema }))
+  .handler(async ({ data, context }) => {
+    const share = await setShareLinkPermission(
+      db,
+      context.session.user.id,
+      data.drawingId,
+      data.permission,
+    )
+    await rejoinLinkVisitors(rooms, data.drawingId)
     return share
   })
 

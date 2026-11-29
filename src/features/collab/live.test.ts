@@ -40,12 +40,14 @@ const member = (userId: string, displayName: string) => ({
   sessionId: `s:${userId}`,
   displayName,
   image: null,
+  canEdit: true,
 })
 const guest = (displayName: string) => ({
   userId: null,
   sessionId: null,
   displayName,
   image: null,
+  canEdit: true,
 })
 
 test("a room with someone else in it becomes one badge", async () => {

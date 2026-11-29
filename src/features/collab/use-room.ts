@@ -90,6 +90,8 @@ export function useRoom(options: {
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null)
   const [connectionStatus, setConnectionStatus] =
     useState<ConnectionStatus>("connecting")
+  // From the last join; kept across reconnects so the canvas doesn't flicker.
+  const [canEdit, setCanEdit] = useState<boolean | null>(null)
 
   const socketRef = useRef<WebSocket | null>(null)
   const broadcasterRef = useRef(createSceneBroadcaster())
@@ -281,6 +283,7 @@ export function useRoom(options: {
             selfConnectionIdRef.current = message.payload.connectionId
             setSelfConnectionId(message.payload.connectionId)
             setRoster(message.payload.participants)
+            setCanEdit(message.payload.canEdit)
             return
 
           case "PARTICIPANTS":
@@ -431,6 +434,8 @@ export function useRoom(options: {
     self,
     others,
     connectionStatus,
+    /** Null until the first join. */
+    canEdit,
     onChange,
     onPointerUpdate,
     followedParticipant,

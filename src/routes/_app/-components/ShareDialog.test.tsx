@@ -9,10 +9,11 @@ import {
 import type { ReactNode } from "react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import type { ShareAudience } from "@/features/shares/access"
+import type { ShareAudience, SharePermission } from "@/features/shares/access"
 import {
   createShare,
   regenerateShare,
+  setSharePermission,
   stopSharing,
 } from "@/features/shares/server"
 import { ShareDialog } from "./ShareDialog"
@@ -27,12 +28,19 @@ vi.mock("@/features/shares/server", () => ({
   stopSharing: vi.fn(),
   regenerateShare: vi.fn(),
   setShareAudience: vi.fn(),
+  setSharePermission: vi.fn(),
 }))
 
 const TOKEN = "a".repeat(64)
-const SHARE: { token: string; audience: ShareAudience; createdAt: Date } = {
+const SHARE: {
+  token: string
+  audience: ShareAudience
+  permission: SharePermission
+  createdAt: Date
+} = {
   token: TOKEN,
   audience: "members",
+  permission: "edit",
   createdAt: new Date("2026-07-20"),
 }
 
@@ -89,7 +97,63 @@ test("unshared: audience cards are pickable before the link exists and seed the 
 
   await waitFor(() =>
     expect(createShare).toHaveBeenCalledWith({
-      data: { drawingId: "d1", audience: "anyone" },
+      data: { drawingId: "d1", audience: "anyone", permission: "edit" },
+    }),
+  )
+})
+
+test("unshared: picking Can view says so and seeds the create call", async () => {
+  vi.mocked(createShare).mockResolvedValue({ ...SHARE, permission: "view" })
+  renderDialog(null)
+
+  fireEvent.click(
+    screen.getByRole("combobox", { name: "People with the link" }),
+  )
+  // Base UI commits a selection on the full press-release-click sequence
+  const option = await screen.findByRole("option", { name: "Can view" })
+  fireEvent.pointerDown(option)
+  fireEvent.pointerUp(option)
+  fireEvent.click(option)
+
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        "Create a link that lets others watch this drawing live.",
+      ),
+    ).toBeDefined(),
+  )
+  fireEvent.click(screen.getByRole("button", { name: /create share link/i }))
+  await waitFor(() =>
+    expect(createShare).toHaveBeenCalledWith({
+      data: { drawingId: "d1", audience: "members", permission: "view" },
+    }),
+  )
+})
+
+test("shared: picking Can view sets the live link's permission", async () => {
+  vi.mocked(setSharePermission).mockResolvedValue({
+    ...SHARE,
+    permission: "view",
+  })
+  const queryClient = renderDialog(SHARE)
+
+  const trigger = screen.getByRole("combobox", { name: "People with the link" })
+  expect(trigger.textContent).toContain("Can edit")
+  fireEvent.click(trigger)
+  // Base UI commits a selection on the full press-release-click sequence
+  const option = await screen.findByRole("option", { name: "Can view" })
+  fireEvent.pointerDown(option)
+  fireEvent.pointerUp(option)
+  fireEvent.click(option)
+
+  await waitFor(() =>
+    expect(setSharePermission).toHaveBeenCalledWith({
+      data: { drawingId: "d1", permission: "view" },
+    }),
+  )
+  await waitFor(() =>
+    expect(queryClient.getQueryData(["shares", "d1"])).toMatchObject({
+      permission: "view",
     }),
   )
 })
@@ -117,7 +181,7 @@ test("Team, unshared: no audience choice; the one link it creates is a guest lin
 
   await waitFor(() =>
     expect(createShare).toHaveBeenCalledWith({
-      data: { drawingId: "d1", audience: "anyone" },
+      data: { drawingId: "d1", audience: "anyone", permission: "edit" },
     }),
   )
 })

@@ -27,11 +27,11 @@ vi.mock("@/features/collab/room-file-store", () => ({
 
 const PNG = `data:image/png;base64,${Buffer.alloc(64).toString("base64")}`
 
-const admits = (roomId = "drawing-1") =>
+const admits = (roomId = "drawing-1", canEdit = true) =>
   resolveRoomForToken.mockResolvedValue({
     status: "ok",
     roomId,
-    identity: { userId: null, sessionId: null, displayName: null },
+    identity: { userId: null, sessionId: null, displayName: null, canEdit },
   })
 
 const refuses = () =>
@@ -70,6 +70,18 @@ test("stores an upload for a token the room admits", async () => {
     mimeType: "image/png",
     dataUrl: PNG,
   })
+})
+
+test("a view-only link's upload is refused with 403 and never stored", async () => {
+  admits("drawing-1", false)
+
+  const response = await postRoomFile({
+    request: upload({ dataUrl: PNG }),
+    params,
+  })
+
+  expect(response.status).toBe(403)
+  expect(saveRoomFile).not.toHaveBeenCalled()
 })
 
 test("an upload past the drawing's image cap is refused with 409", async () => {

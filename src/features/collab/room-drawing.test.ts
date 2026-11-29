@@ -54,6 +54,7 @@ test("a member joins a Team drawing's room under their session name", async () =
       sessionId: "session-ada",
       displayName: "Ada Lovelace",
       image: "https://idp.example/ada.png",
+      canEdit: true,
     },
   })
 })

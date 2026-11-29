@@ -8,19 +8,32 @@ Follow mode lets you watch a collaborator's view.
 
 ## Private drawings
 
-Open a drawing and use **Share**. A drawing has one share link, and everyone
-who opens it can edit, live. Choose who can open it:
+Open a drawing and use **Share**. A drawing has one share link. Choose who can
+open it:
 
 | Audience | Who can open the link |
 |---|---|
 | **Members of this instance** | Visitors must sign in first. This is the default |
 | **Anyone with the link** | No account needed. Guests pick a display name |
 
+## Edit or view
+
+**People with the link** sets what visitors can do:
+
+- **Can edit**: visitors edit the drawing live. This is the default.
+- **Can view**: visitors watch the drawing live. They see the cursors of others
+  and can use follow mode, export, and save as image. They cannot change the
+  drawing or add images.
+
+The owner of a private drawing can always edit. If you change the setting while
+people have the drawing open, it applies to them at once.
+
 ## Team drawings
 
 Members already have access to [Team drawings](/docs/team-space/). The Share
 dialog copies a link for them, and it can create a guest link for people outside
-the instance. Anyone with a guest link can edit, live, with no account.
+the instance. A guest link needs no account. Use **People with the link** to let
+guests edit or only view. Members can always edit.
 
 Stopping or regenerating a guest link sends only the guests away. Members stay
 in the drawing.

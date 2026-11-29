@@ -345,7 +345,7 @@ test("nothing is sent while the socket is closed", () => {
 /** The one frame that says "the room accepted this socket". */
 const joined = (): ServerMessage => ({
   type: "ROOM_JOINED",
-  payload: { connectionId: "self", participants: [] },
+  payload: { connectionId: "self", participants: [], canEdit: true },
 })
 
 test("a dropped socket is dialed again, and again", () => {

@@ -13,7 +13,11 @@ import {
 import { bytesToDataUrl } from "@/features/drawings/file-bytes"
 import { referencedFileIds } from "@/features/drawings/scene-write"
 import { accessibleTo } from "@/features/spaces/access"
-import { resolveShareAccess, type ShareAudience } from "./access"
+import {
+  resolveShareAccess,
+  type ShareAudience,
+  type SharePermission,
+} from "./access"
 
 /** 256-bit hex token. */
 export function mintShareToken() {
@@ -52,6 +56,7 @@ function requireAudienceFits(space: Space, audience: ShareAudience) {
 const shareColumns = {
   token: shares.token,
   audience: shares.audience,
+  permission: shares.permission,
   createdAt: shares.createdAt,
 }
 
@@ -70,6 +75,7 @@ export async function createShareLink(
   userId: string,
   drawingId: string,
   audience: ShareAudience,
+  permission: SharePermission,
 ) {
   // One transaction with the space check, so a move to Team can't slip in
   // between and leave a Team drawing with a members link.
@@ -83,6 +89,7 @@ export async function createShareLink(
         token: mintShareToken(),
         drawingId,
         audience,
+        permission,
         createdAt: new Date(),
       })
       .onConflictDoNothing({ target: shares.drawingId })
@@ -136,11 +143,28 @@ export async function setShareLinkAudience(
   return updated[0]
 }
 
+export async function setShareLinkPermission(
+  db: Db,
+  userId: string,
+  drawingId: string,
+  permission: SharePermission,
+) {
+  await requireAccessibleLiveDrawing(db, userId, drawingId)
+  const updated = await db
+    .update(shares)
+    .set({ permission })
+    .where(eq(shares.drawingId, drawingId))
+    .returning(shareColumns)
+  if (updated.length === 0) throw new Error("Share not found")
+  return updated[0]
+}
+
 /** Raw token lookup; resolveShareAccess decides whether it grants access. */
 export async function resolveShareByToken(db: Db, token: string) {
   const [row] = await db
     .select({
       audience: shares.audience,
+      permission: shares.permission,
       drawing: {
         id: drawings.id,
         name: drawings.name,
@@ -159,7 +183,13 @@ export async function resolveShareForRoom(db: Db, token: string) {
   const [row] = await db
     .select({
       audience: shares.audience,
-      drawing: { id: drawings.id, deletedAt: drawings.deletedAt },
+      permission: shares.permission,
+      drawing: {
+        id: drawings.id,
+        space: drawings.space,
+        createdBy: drawings.createdBy,
+        deletedAt: drawings.deletedAt,
+      },
     })
     .from(shares)
     .innerJoin(drawings, eq(shares.drawingId, drawings.id))
@@ -175,6 +205,7 @@ export type ShareResolution =
   | {
       status: "ok"
       audience: ShareAudience
+      permission: SharePermission
       drawing: { id: string; name: string; data: string }
       files: { fileId: string; mimeType: string; dataUrl: string }[]
     }
@@ -244,6 +275,7 @@ export async function resolveShareVisit(
   return {
     status: "ok",
     audience: resolved.audience,
+    permission: resolved.permission,
     drawing: {
       id: resolved.drawing.id,
       name: resolved.drawing.name,

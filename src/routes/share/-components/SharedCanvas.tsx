@@ -27,7 +27,9 @@ import {
   type PersistedFile,
 } from "@/features/drawings/scene"
 import { useDrawingViewport } from "@/features/drawings/use-drawing-viewport"
+import type { SharePermission } from "@/features/shares/access"
 import { useBlockClearCanvasShortcut } from "@/hooks/use-block-clear-canvas-shortcut"
+import { cn } from "@/lib/utils"
 import { m } from "@/paraglide/messages"
 import { getLocale } from "@/paraglide/runtime"
 import { GuestAttribution } from "./GuestAttribution"
@@ -42,11 +44,15 @@ const NAME_PILL_CLASS = "@max-[86rem]/canvas:hidden"
 const NAME_MENU_ROW_CLASS = "@min-[86rem]/canvas:hidden!"
 const PRESENCE_CLASS = "@max-[72rem]/canvas:hidden"
 const PRESENCE_MENU_ROW_CLASS = "@min-[72rem]/canvas:hidden!"
+// On a phone, view mode shows a button to leave it, which a viewer can't do.
+const VIEW_ONLY_CLASS = "[&_button.disable-view-mode]:hidden!"
 
 type Props = {
   drawing: { id: string; name: string; data: string }
   files: PersistedFile[]
   token: string
+  /** The link's permission at load; the Room's answer replaces it. */
+  permission: SharePermission
   onRoomFull: () => void
   onLinkDead: () => void
   onSceneUnreadable: () => void
@@ -56,6 +62,7 @@ export function SharedCanvas({
   drawing,
   files,
   token,
+  permission,
   onRoomFull,
   onLinkDead,
   onSceneUnreadable,
@@ -110,14 +117,22 @@ export function SharedCanvas({
   const isGuest = room.self?.isGuest ?? true
   // Guests show the local name so the server's stand-in pseudonym never flashes.
   const shownName = isGuest ? name : (room.self?.name ?? name)
+  const canEdit = room.canEdit ?? permission === "edit"
 
   return (
-    <div className="@container/canvas relative h-dvh w-full">
+    <div
+      className={cn(
+        "@container/canvas relative h-dvh w-full",
+        !canEdit && VIEW_ONLY_CLASS,
+      )}
+    >
       <Excalidraw
         initialData={getInitialData}
         initialState={initialState}
         onExcalidrawAPI={setExcalidrawAPI}
         theme="light"
+        // Undefined, not false, keeps Excalidraw's own view-mode toggle.
+        viewModeEnabled={canEdit ? undefined : true}
         langCode={getLocale()}
         onChange={handleSceneChange}
         onPointerUpdate={room.onPointerUpdate}

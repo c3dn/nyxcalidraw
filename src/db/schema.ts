@@ -298,6 +298,10 @@ export const shares = pgTable(
     audience: text("audience", { enum: ["members", "anyone"] })
       .notNull()
       .default("members"),
+    // What the link lets its visitors do to the scene.
+    permission: text("permission", { enum: ["edit", "view"] })
+      .notNull()
+      .default("edit"),
     createdAt: timestamp("createdAt")
       .notNull()
       .$defaultFn(() => new Date()),

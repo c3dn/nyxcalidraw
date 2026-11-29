@@ -3,6 +3,7 @@
 import type { Db } from "@/db"
 import { resolveShareAccess } from "@/features/shares/access"
 import { resolveShareForRoom } from "@/features/shares/store"
+import { canAccess } from "@/features/spaces/access"
 import { auth } from "@/lib/auth"
 import { memberDisplayName } from "./identity"
 import type { ParticipantIdentity } from "./room-session"
@@ -34,6 +35,10 @@ export async function resolveRoomForToken(
       sessionId: session?.session.id ?? null,
       displayName: user ? memberDisplayName(user) : null,
       image: user?.image ?? null,
+      // A member who can open the drawing (its creator) edits on any link.
+      canEdit:
+        share.permission === "edit" ||
+        (user !== null && canAccess(share.drawing, user.id)),
     },
   }
 }

@@ -155,7 +155,7 @@ test("mintShareToken is 256-bit hex and never repeats", () => {
 test("createShareLink checks access to a live drawing before inserting", async () => {
   const { db, calls } = fakeDb({ ownedDrawingIds: ["d1"] })
 
-  const share = await createShareLink(db, "user-1", "d1", "anyone")
+  const share = await createShareLink(db, "user-1", "d1", "anyone", "edit")
 
   expect(calls.map((call) => call.kind)).toEqual(["select", "insert"])
   const ownership = calls[0] as Extract<Call, { kind: "select" }>
@@ -173,9 +173,9 @@ test("createShareLink checks access to a live drawing before inserting", async (
 test("createShareLink throws not-found for a drawing the caller can't access, without touching shares", async () => {
   const { db, calls } = fakeDb({ ownedDrawingIds: [] })
 
-  await expect(createShareLink(db, "user-2", "d1", "members")).rejects.toThrow(
-    "Drawing not found",
-  )
+  await expect(
+    createShareLink(db, "user-2", "d1", "members", "edit"),
+  ).rejects.toThrow("Drawing not found")
   expect(calls.map((call) => call.kind)).toEqual(["select"])
 })
 
@@ -188,7 +188,7 @@ test("createShareLink on an already-shared drawing returns the live link unchang
     insertConflicts: true,
   })
 
-  const share = await createShareLink(db, "user-1", "d1", "anyone")
+  const share = await createShareLink(db, "user-1", "d1", "anyone", "edit")
 
   expect(share).toEqual(SHARE_ROW)
   expect(calls.map((call) => call.kind)).toEqual(["select", "insert", "select"])
@@ -200,7 +200,7 @@ test("createShareLink on an already-shared drawing returns the live link unchang
 test("createShareLink checks the space under a row lock in the insert's transaction", async () => {
   const { db, calls } = fakeDb({ ownedDrawingIds: ["d1"] })
 
-  await createShareLink(db, "user-1", "d1", "members")
+  await createShareLink(db, "user-1", "d1", "members", "edit")
 
   const [check, insert] = calls
   expect(check).toMatchObject({ kind: "select", lock: "share" })
@@ -210,16 +210,16 @@ test("createShareLink checks the space under a row lock in the insert's transact
 test("createShareLink refuses a members link on a Team drawing, without inserting", async () => {
   const { db, calls } = fakeDb({ ownedDrawingIds: ["d1"], space: "team" })
 
-  await expect(createShareLink(db, "user-2", "d1", "members")).rejects.toThrow(
-    "Team drawings take only guest links",
-  )
+  await expect(
+    createShareLink(db, "user-2", "d1", "members", "edit"),
+  ).rejects.toThrow("Team drawings take only guest links")
   expect(calls.map((call) => call.kind)).toEqual(["select"])
 })
 
 test("createShareLink gives a Team drawing a guest link", async () => {
   const { db } = fakeDb({ ownedDrawingIds: ["d1"], space: "team" })
 
-  const share = await createShareLink(db, "user-2", "d1", "anyone")
+  const share = await createShareLink(db, "user-2", "d1", "anyone", "edit")
 
   expect(share.audience).toBe("anyone")
 })

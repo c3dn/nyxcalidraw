@@ -141,11 +141,19 @@ const PARTICIPANT = {
 test("ROOM_JOINED carries this tab's connection id and the roster", () => {
   const raw = JSON.stringify({
     type: "ROOM_JOINED",
-    payload: { connectionId: "peer-self", participants: [PARTICIPANT] },
+    payload: {
+      connectionId: "peer-self",
+      participants: [PARTICIPANT],
+      canEdit: false,
+    },
   })
   expect(parseServerMessage(raw)).toEqual({
     type: "ROOM_JOINED",
-    payload: { connectionId: "peer-self", participants: [PARTICIPANT] },
+    payload: {
+      connectionId: "peer-self",
+      participants: [PARTICIPANT],
+      canEdit: false,
+    },
   })
 })
 

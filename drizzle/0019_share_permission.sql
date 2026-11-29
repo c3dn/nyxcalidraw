@@ -1,0 +1,1 @@
+ALTER TABLE "shares" ADD COLUMN "permission" text DEFAULT 'edit' NOT NULL;

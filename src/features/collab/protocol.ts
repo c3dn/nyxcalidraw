@@ -71,7 +71,12 @@ export type ClientMessage =
 export type ServerMessage =
   | {
       type: "ROOM_JOINED"
-      payload: { connectionId: string; participants: Participant[] }
+      payload: {
+        connectionId: string
+        participants: Participant[]
+        /** False on a view-only link. */
+        canEdit: boolean
+      }
     }
   | { type: "PARTICIPANTS"; payload: { participants: Participant[] } }
   | {
@@ -289,7 +294,11 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     if (typeof payload.connectionId !== "string") return null
     return {
       type: "ROOM_JOINED",
-      payload: { connectionId: payload.connectionId, participants },
+      payload: {
+        connectionId: payload.connectionId,
+        participants,
+        canEdit: payload.canEdit !== false,
+      },
     }
   }
 

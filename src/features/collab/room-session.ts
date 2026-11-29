@@ -42,6 +42,8 @@ export type ParticipantIdentity = {
   displayName: string | null
   /** The member's `users.image`. Null for guests. */
   image: string | null
+  /** False on a view-only link: the Room drops this seat's scene edits. */
+  canEdit: boolean
 }
 
 export type SceneLoader = (roomId: string) => Promise<StoredScene>
@@ -61,6 +63,7 @@ export type Seat = {
   userId: string | null
   /** The session the socket joined with, so revoking it ends the seat. */
   sessionId: string | null
+  canEdit: boolean
   /** Last frame time, for the ghost sweep. */
   lastSeenAt: number
 }
@@ -383,6 +386,7 @@ export async function joinRoom(
     peer,
     userId: identity.userId,
     sessionId: identity.sessionId,
+    canEdit: identity.canEdit,
     lastSeenAt: registry.now(),
   })
 
@@ -390,7 +394,11 @@ export async function joinRoom(
   // Presence before the scene read, so avatars never wait on the db.
   peer.send({
     type: "ROOM_JOINED",
-    payload: { connectionId: peer.id, participants: rosterOf(room) },
+    payload: {
+      connectionId: peer.id,
+      participants: rosterOf(room),
+      canEdit: identity.canEdit,
+    },
   })
   publish(room, peer, rosterMessage(room))
 
@@ -605,6 +613,8 @@ export async function receiveFromPeer(
       // Wait for the stored scene, or the merge would drop it.
       await room.loaded
       if (!room.seats.has(peer.id)) return "evicted"
+      // A view-only seat watches; its edits never reach the scene.
+      if (!room.seats.get(peer.id)?.canEdit) return "ok"
       if (
         applySceneUpdate(room, peer, message.payload.elements, registry.now())
       )
@@ -779,6 +789,27 @@ export async function evictNonMembers(
   await room.loaded
 
   await evictSeats(registry, room, (seat) => seat.userId === null)
+}
+
+/**
+ * A link's permission changed: its visitors rejoin, and the join reads the
+ * new one. Members who can open the drawing keep their seats.
+ */
+export async function rejoinLinkVisitors(
+  registry: RoomRegistry,
+  roomId: string,
+): Promise<void> {
+  const room = registry.rooms.get(roomId)
+  if (!room) return
+  await room.loaded
+  const { access } = room
+  await evictSeats(
+    registry,
+    room,
+    (seat) =>
+      seat.userId === null || !access || !canAccess(access, seat.userId),
+    closeToRejoin,
+  )
 }
 
 /**

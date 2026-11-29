@@ -106,6 +106,7 @@ function SharePage() {
         drawing={resolution.drawing}
         files={resolution.files}
         token={token}
+        permission={resolution.permission}
         onRoomFull={() => navigate({ search: { full: true }, replace: true })}
         onLinkDead={() =>
           void handleLinkDead().catch(() => router.invalidate())

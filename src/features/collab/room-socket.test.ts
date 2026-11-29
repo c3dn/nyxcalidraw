@@ -7,10 +7,16 @@ import type { RoomJoin } from "./room-token"
 vi.mock("nitro", () => ({ defineWebSocketHandler: (hooks: unknown) => hooks }))
 vi.mock("./room-registry", () => ({ rooms: {} }))
 vi.mock("@/env", () => ({ env: {} }))
-const receiveFromPeer = vi.hoisted(() => vi.fn(async () => "ok"))
+const { receiveFromPeer, joinRoom, leaveRoom } = vi.hoisted(() => ({
+  receiveFromPeer: vi.fn(async () => "ok"),
+  joinRoom: vi.fn(async () => ({ status: "ok" })),
+  leaveRoom: vi.fn(async () => {}),
+}))
 vi.mock("./room-session", async (original) => ({
   ...(await original()),
   receiveFromPeer,
+  joinRoom,
+  leaveRoom,
 }))
 
 const { defineRoomSocket } = await import("./room-socket")
@@ -34,6 +40,7 @@ const admitted: RoomJoin = {
     sessionId: "session-1",
     displayName: "Ada",
     image: null,
+    canEdit: true,
   },
 }
 const refused: RoomJoin = { status: "refused" }
@@ -97,4 +104,29 @@ test("frames past a socket's budget are dropped unread", async () => {
   expect(receiveFromPeer).toHaveBeenCalledTimes(INBOUND_FRAME_BURST)
   expect(peer.close).not.toHaveBeenCalled()
   vi.useRealTimers()
+})
+
+// The upgrade read "edit", then the owner switched the link to view before
+// the seat existed, so the switch's rejoin missed this socket.
+test("a socket whose permission changed during the handshake rejoins", async () => {
+  // The upgrade's identity is in the peer context; this is the recheck.
+  const resolve = vi.fn(async () => ({
+    ...admitted,
+    identity: { ...admitted.identity, canEdit: false },
+  }))
+  const entry = defineRoomSocket(resolve, {
+    limitFailures: true,
+  }) as unknown as {
+    open(peer: unknown): Promise<void>
+  }
+  const peer = {
+    request: from("203.0.113.40"),
+    context: { roomId: "drawing-1", identity: admitted.identity },
+    close: vi.fn(),
+  }
+
+  await entry.open(peer)
+
+  expect(leaveRoom).toHaveBeenCalledWith({}, "drawing-1", peer)
+  expect(peer.close).toHaveBeenCalledWith(1000, "Rejoin")
 })

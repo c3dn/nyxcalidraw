@@ -28,6 +28,7 @@ import {
   type RoomPeer,
   type RoomRegistry,
   receiveFromPeer,
+  rejoinLinkVisitors,
   roomElements,
   type SceneLoader,
   type SceneSaver,
@@ -92,8 +93,15 @@ const member = (displayName: string) => ({
   sessionId: `s:${displayName}`,
   displayName,
   image: null,
+  canEdit: true,
 })
-const guest = { userId: null, sessionId: null, displayName: null, image: null }
+const guest = {
+  userId: null,
+  sessionId: null,
+  displayName: null,
+  image: null,
+  canEdit: true,
+}
 
 const rosterOf = (message: ServerMessage | undefined) =>
   message && "participants" in message.payload
@@ -2020,4 +2028,46 @@ test("a forged version jump is dropped, so a member's next edit still wins", asy
     element("e1", 2 + jump, { isDeleted: true }),
     element("copy", 1 + jump, { index: "a1" }),
   ])
+})
+
+// --- view-only links ---
+
+test("a view-only seat's edits never reach the scene or the room", async () => {
+  const registry = ownedRegistry()
+  const viewer = fakePeer("peer-viewer")
+  const owen = fakePeer("peer-owen")
+  await joinRoom(registry, ROOM, viewer, { ...guest, canEdit: false })
+  await joinRoom(registry, ROOM, owen, member("Owen"))
+  viewer.published.length = 0
+
+  await receiveFromPeer(
+    registry,
+    ROOM,
+    viewer,
+    sceneUpdate([element("forged", 1)]),
+  )
+
+  expect(registry.rooms.get(ROOM)?.elements).toEqual([])
+  expect(viewer.published).toEqual([])
+  expect(viewer.sent[0]).toMatchObject({
+    type: "ROOM_JOINED",
+    payload: { canEdit: false },
+  })
+})
+
+test("a permission change sends link visitors to rejoin, not the owner", async () => {
+  const registry = ownedRegistry()
+  const owen = fakePeer("peer-owen")
+  const ada = fakePeer("peer-ada")
+  const visitor = fakePeer("peer-visitor")
+  await joinRoom(registry, ROOM, owen, member("Owen"))
+  await joinRoom(registry, ROOM, ada, member("Ada"))
+  await joinRoom(registry, ROOM, visitor, guest)
+
+  await rejoinLinkVisitors(registry, ROOM)
+
+  expect(owen.closes).toEqual([])
+  expect(ada.closes).toEqual([{ code: 1000, reason: "Rejoin" }])
+  expect(visitor.closes).toEqual([{ code: 1000, reason: "Rejoin" }])
+  expect(rosterOf(owen.sent.at(-1))).toEqual(["Owen"])
 })

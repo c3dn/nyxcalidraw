@@ -8,11 +8,19 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { ShareAudience } from "@/features/shares/access"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import type { ShareAudience, SharePermission } from "@/features/shares/access"
 import {
   useCreateShare,
   useRegenerateShare,
   useSetShareAudience,
+  useSetSharePermission,
   useStopSharing,
 } from "@/features/shares/mutations"
 import { drawingShareQueryOptions } from "@/features/shares/queries"
@@ -33,6 +41,52 @@ const AUDIENCE_COPY: Record<
     label: m.share_audience_anyone_label,
     hint: m.share_audience_anyone_hint,
   },
+}
+
+/** What link visitors may do; the drawing's own members always edit. */
+function PermissionSelect({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: SharePermission
+  onChange: (permission: SharePermission) => void
+  disabled?: boolean
+}) {
+  // Message functions, called at render so they follow the locale.
+  const labels: Record<SharePermission, string> = {
+    edit: m.share_permission_edit(),
+    view: m.share_permission_view(),
+  }
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-[13px] text-foreground">
+        {m.share_permission_label()}
+      </span>
+      <Select
+        value={value}
+        // Base UI's Value renders the raw value unless items provides labels
+        items={labels}
+        disabled={disabled}
+        onValueChange={(next) => next && onChange(next)}
+      >
+        <SelectTrigger
+          size="sm"
+          aria-label={m.share_permission_label()}
+          className="w-32"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {(["edit", "view"] as const).map((permission) => (
+            <SelectItem key={permission} value={permission}>
+              {labels[permission]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
 }
 
 function LinkRow({ url }: { url: string }) {
@@ -170,18 +224,25 @@ export function ShareDialog({
   const stopMutation = useStopSharing(drawingId, { isTeam })
   const regenerateMutation = useRegenerateShare(drawingId)
   const audienceMutation = useSetShareAudience(drawingId)
+  const permissionMutation = useSetSharePermission(drawingId)
 
   // One flag for all controls: the mutations race on the same cache entry.
   const busy =
     createMutation.isPending ||
     stopMutation.isPending ||
     regenerateMutation.isPending ||
-    audienceMutation.isPending
+    audienceMutation.isPending ||
+    permissionMutation.isPending
 
   // Seeds the create call; reset on each open.
   const [draftAudience, setDraftAudience] = useState<ShareAudience>("members")
+  const [draftPermission, setDraftPermission] =
+    useState<SharePermission>("edit")
   const handleOpenChange = (next: boolean) => {
-    if (next) setDraftAudience("members")
+    if (next) {
+      setDraftAudience("members")
+      setDraftPermission("edit")
+    }
     onOpenChange(next)
   }
 
@@ -190,13 +251,22 @@ export function ShareDialog({
 
   const shared = share !== null
   const url = shared ? `${window.location.origin}/share/${share.token}` : null
+  const viewOnly = (shared ? share.permission : draftPermission) === "view"
   const description = isTeam
     ? shared
-      ? m.share_description_team_shared()
-      : m.share_description_team()
+      ? viewOnly
+        ? m.share_description_team_shared_view()
+        : m.share_description_team_shared()
+      : viewOnly
+        ? m.share_description_team_view()
+        : m.share_description_team()
     : shared
-      ? m.share_description_shared()
-      : m.share_description()
+      ? viewOnly
+        ? m.share_description_shared_view()
+        : m.share_description_shared()
+      : viewOnly
+        ? m.share_description_view()
+        : m.share_description()
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -220,10 +290,22 @@ export function ShareDialog({
               }
             />
           )}
+          <PermissionSelect
+            value={shared ? share.permission : draftPermission}
+            disabled={shared && busy}
+            onChange={(permission) =>
+              shared
+                ? permissionMutation.mutate(permission)
+                : setDraftPermission(permission)
+            }
+          />
           {!shared && (
             <Button
               onClick={() =>
-                createMutation.mutate(isTeam ? "anyone" : draftAudience)
+                createMutation.mutate({
+                  audience: isTeam ? "anyone" : draftAudience,
+                  permission: draftPermission,
+                })
               }
               disabled={busy}
               className="w-full gap-1.5"

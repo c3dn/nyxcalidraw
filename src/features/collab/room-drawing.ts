@@ -48,6 +48,7 @@ export async function resolveRoomForDrawing(
       sessionId: session.session.id,
       displayName: memberDisplayName(user),
       image: user.image ?? null,
+      canEdit: true,
     },
   }
 }

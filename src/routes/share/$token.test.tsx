@@ -89,6 +89,7 @@ vi.mock("sonner", () => ({
 const OK: ShareResolution = {
   status: "ok",
   audience: "anyone",
+  permission: "edit",
   drawing: { id: "d1", name: "Roadmap Q3", data: "{}" },
   files: [],
 }

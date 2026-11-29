@@ -168,6 +168,7 @@ async function seat(roomId: string, owner: Device) {
     sessionId: owner.sessionId,
     displayName: "Dave",
     image: null,
+    canEdit: true,
   })
   // Draws one element named after the socket.
   const edit = JSON.stringify({

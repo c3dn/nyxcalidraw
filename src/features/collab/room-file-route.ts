@@ -97,8 +97,12 @@ export function roomFileHandlers<Params extends { fileId: string }>(
     )
       return new Response("Payload Too Large", { status: 413 })
 
-    const roomId = await resolveRoom(input)
-    if (!roomId) return unauthorized()
+    const join = await resolve(request, params)
+    if (join.status !== "ok") return unauthorized()
+    // A view-only link opens images but adds none.
+    if (!join.identity.canEdit)
+      return new Response("Forbidden", { status: 403 })
+    const { roomId } = join
 
     // The budget is per IP per room, so it needs the resolved room.
     if (

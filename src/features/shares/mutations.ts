@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { m } from "@/paraglide/messages"
-import type { ShareAudience } from "./access"
+import type { ShareAudience, SharePermission } from "./access"
 import { drawingShareQueryOptions } from "./queries"
 import {
   createShare,
   regenerateShare,
   setShareAudience,
+  setSharePermission,
   stopSharing,
 } from "./server"
 
@@ -18,9 +19,12 @@ export function useCreateShare(
   const queryClient = useQueryClient()
   const { beforeCreate } = options
   return useMutation({
-    mutationFn: async (audience: ShareAudience) => {
+    mutationFn: async (link: {
+      audience: ShareAudience
+      permission: SharePermission
+    }) => {
       await beforeCreate?.()
-      return createShare({ data: { drawingId, audience } })
+      return createShare({ data: { drawingId, ...link } })
     },
     onSuccess: (share) => {
       queryClient.setQueryData(
@@ -92,6 +96,30 @@ export function useSetShareAudience(drawingId: string) {
     onError: (_error, _audience, context) => {
       if (context) queryClient.setQueryData(queryKey, context.previous)
       toast.error(m.share_audience_failed())
+    },
+    onSuccess: (share) => {
+      queryClient.setQueryData(queryKey, share)
+    },
+  })
+}
+
+export function useSetSharePermission(drawingId: string) {
+  const queryClient = useQueryClient()
+  const queryKey = drawingShareQueryOptions(drawingId).queryKey
+  return useMutation({
+    mutationFn: (permission: SharePermission) =>
+      setSharePermission({ data: { drawingId, permission } }),
+    onMutate: async (permission) => {
+      await queryClient.cancelQueries({ queryKey })
+      const previous = queryClient.getQueryData(queryKey)
+      queryClient.setQueryData(queryKey, (share) =>
+        share ? { ...share, permission } : share,
+      )
+      return { previous }
+    },
+    onError: (_error, _permission, context) => {
+      if (context) queryClient.setQueryData(queryKey, context.previous)
+      toast.error(m.share_permission_failed())
     },
     onSuccess: (share) => {
       queryClient.setQueryData(queryKey, share)
