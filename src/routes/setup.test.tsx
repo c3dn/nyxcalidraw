@@ -15,10 +15,15 @@ vi.mock("@tanstack/react-router", () => ({
 }))
 
 const getUserCount = vi.fn()
+const getSignInOptions = vi.fn()
 
 vi.mock("@/features/admin/server", () => ({
   getUserCount: (...args: unknown[]) => getUserCount(...args),
   setupAdmin: vi.fn(),
+}))
+
+vi.mock("@/features/auth/server", () => ({
+  getSignInOptions: (...args: unknown[]) => getSignInOptions(...args),
 }))
 
 // Auto-cleanup needs vitest globals, which this repo leaves off.
@@ -57,13 +62,22 @@ test("renders the specced title in the auth shell", async () => {
 
 test("beforeLoad redirects to /login once a user exists", async () => {
   const { beforeLoad } = await loadRoute()
+  getSignInOptions.mockResolvedValueOnce({ oidcOnly: false })
   getUserCount.mockResolvedValueOnce(1)
+  await expect(beforeLoad()).rejects.toMatchObject({ isRedirect: true })
+  expect(redirect).toHaveBeenCalledWith({ to: "/login" })
+})
+
+test("beforeLoad redirects to /login when OIDC_ONLY is enabled", async () => {
+  const { beforeLoad } = await loadRoute()
+  getSignInOptions.mockResolvedValueOnce({ oidcOnly: true })
   await expect(beforeLoad()).rejects.toMatchObject({ isRedirect: true })
   expect(redirect).toHaveBeenCalledWith({ to: "/login" })
 })
 
 test("beforeLoad lets a fresh instance through", async () => {
   const { beforeLoad } = await loadRoute()
+  getSignInOptions.mockResolvedValueOnce({ oidcOnly: false })
   getUserCount.mockResolvedValueOnce(0)
   await expect(beforeLoad()).resolves.toBeUndefined()
 })

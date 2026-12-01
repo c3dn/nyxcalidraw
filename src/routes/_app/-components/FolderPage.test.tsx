@@ -219,10 +219,10 @@ test("the page is headed by the folder name", () => {
   expect(screen.getByRole("heading", { name: "Projects" })).toBeTruthy()
 })
 
-test("the tab reads {Folder name} · Excaliself", () => {
+test("the tab reads {Folder name} · Nyxcalidraw", () => {
   renderFolderPage()
 
-  expect(document.title).toBe("Projects · Excaliself")
+  expect(document.title).toBe("Projects · Nyxcalidraw")
 })
 
 test("the chip row is hidden; search and sort remain", () => {

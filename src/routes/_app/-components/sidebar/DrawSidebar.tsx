@@ -28,7 +28,6 @@ import { m } from "@/paraglide/messages"
 import { useActiveSpace } from "../ActiveSpace"
 import { useCommandPalette } from "../CommandPalette"
 import { useCreateDialog } from "../CreateDialog"
-import { GitHubStarPrompt } from "./GitHubStarPrompt"
 import { SidebarNav, SidebarNavItem } from "./SidebarNav"
 import { type SidebarUser, SidebarUserMenu } from "./SidebarUserMenu"
 import { SpaceSegments } from "./SpaceSegments"
@@ -98,7 +97,7 @@ export function DrawSidebar({ user }: { user: SidebarUser }) {
             >
               <Mark className="h-5 w-auto shrink-0 text-iris" />
               <span className="text-sm font-semibold tracking-[-0.01em] text-foreground">
-                Excaliself
+                Nyxcalidraw
               </span>
             </Link>
             <SidebarToggle />
@@ -159,13 +158,6 @@ export function DrawSidebar({ user }: { user: SidebarUser }) {
         )}
 
         <SidebarFooter className="gap-0 p-2">
-          {user.isAdmin && (
-            <GitHubStarPrompt
-              userId={user.id}
-              createdAt={user.createdAt}
-              drawingCount={drawings.length}
-            />
-          )}
           {/* Pinned below the scroll region — Trash stays reachable no
               matter how tall the tree grows (spec §2.3). */}
           <SidebarMenu className="gap-0">

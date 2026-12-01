@@ -7,7 +7,7 @@ import type { Db } from "@/db"
 import { drawings, folders, shareRedirects, shares } from "@/db/schema"
 import { collectFolderSubtreeIds } from "@/features/folders/subtree"
 import { lockFolderTree, type Tx } from "@/features/folders/tree-lock"
-import { accessibleTo, inPrivateSpaceOf } from "./access"
+import { accessibleTo, hasTeamAccess, inPrivateSpaceOf } from "./access"
 
 export type MoveItem = { type: "drawing" | "folder"; id: string }
 
@@ -27,6 +27,9 @@ export async function moveToTeam(
 ): Promise<string[]> {
   return db.transaction(async (tx) => {
     await lockFolderTree(tx, item.type === "folder" ? "change" : "place")
+    if (!(await hasTeamAccess(tx, userId))) {
+      throw new Error("Team access required")
+    }
     if (targetFolderId) {
       const [target] = await tx
         .select({ id: folders.id })
@@ -117,6 +120,9 @@ export async function moveDrawingsToTeam(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await lockFolderTree(tx, "place")
+    if (!(await hasTeamAccess(tx, userId))) {
+      throw new Error("Team access required")
+    }
     const moved = await tx
       .update(drawings)
       .set({ space: "team", folderId: null })

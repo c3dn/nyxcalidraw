@@ -58,6 +58,37 @@ export const socialProviders: BetterAuthOptions["socialProviders"] = {
   }),
 }
 
+/**
+ * Maps Keycloak OIDC claims (`groups` and `nyxta_draw_role`) to Nyxcalidraw's
+ * role and Team-space permission. Returns null when the IdP sends neither.
+ */
+export function drawClaimsFromProfile(
+  profile: Record<string, unknown> | undefined,
+): { role: "admin" | "user"; canAccessTeam: boolean } | null {
+  if (!profile) return null
+  const rawGroups = Array.isArray(profile.groups) ? profile.groups : []
+  const groups = rawGroups
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.replace(/^\//, ""))
+  const drawRole =
+    typeof profile.nyxta_draw_role === "string"
+      ? profile.nyxta_draw_role.trim().toLowerCase()
+      : ""
+  if (groups.includes("cozystack-cluster-admin") || drawRole === "admin") {
+    return { role: "admin", canAccessTeam: true }
+  }
+  if (drawRole === "private") {
+    return { role: "user", canAccessTeam: false }
+  }
+  if (drawRole === "team") {
+    return { role: "user", canAccessTeam: true }
+  }
+  if (groups.length > 0) {
+    return { role: "user", canAccessTeam: true }
+  }
+  return null
+}
+
 // Registers as a social provider with id "oidc": same sign-in and
 // /api/auth/callback/oidc endpoints as Google.
 export const ssoPlugins = oidc
@@ -69,8 +100,18 @@ export const ssoPlugins = oidc
             discoveryUrl: `${oidc.OIDC_ISSUER.replace(/\/$/, "")}/.well-known/openid-configuration`,
             clientId: oidc.OIDC_CLIENT_ID,
             clientSecret: oidc.OIDC_CLIENT_SECRET,
-            scopes: ["openid", "email", "profile"],
+            scopes: env.OIDC_ONLY
+              ? ["openid", "email", "profile", "groups"]
+              : ["openid", "email", "profile"],
             overrideUserInfo: true,
+            mapProfileToUser: (profile) => {
+              const claims = drawClaimsFromProfile(
+                profile as Record<string, unknown>,
+              )
+              return {
+                ...(claims ?? {}),
+              }
+            },
           },
         ],
       }),
@@ -93,9 +134,13 @@ export function mayJoinWithSso(
   providerId: string,
   profile: Record<string, unknown> | undefined,
   allowedDomains: readonly string[],
+  oidcOnly = env.OIDC_ONLY,
 ) {
+  if (oidcOnly && providerId === "oidc") return true
   const domain = email.toLowerCase().split("@")[1]
-  if (!domain || !allowedDomains.includes(domain)) return false
+  if (!domain) return false
+  if (providerId === "oidc" && allowedDomains.includes("*")) return true
+  if (!allowedDomains.includes(domain)) return false
   // A personal Google account can have any address; hd marks a Workspace one.
   if (providerId === "google") return profile?.hd === domain
   // Microsoft is pinned to one tenant, and OIDC is the admin's own provider.

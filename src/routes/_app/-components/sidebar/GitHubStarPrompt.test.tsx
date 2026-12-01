@@ -29,9 +29,9 @@ const renderPrompt = () =>
 test("once dismissed, the prompt stays hidden", async () => {
   renderPrompt()
   fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }))
-  expect(screen.queryByText("Enjoying Excaliself?")).toBeNull()
+  expect(screen.queryByText("Enjoying Nyxcalidraw?")).toBeNull()
 
   cleanup()
   renderPrompt()
-  expect(screen.queryByText("Enjoying Excaliself?")).toBeNull()
+  expect(screen.queryByText("Enjoying Nyxcalidraw?")).toBeNull()
 })

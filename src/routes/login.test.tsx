@@ -8,6 +8,7 @@ let signInOptions: SignInOptions
 
 const noOptions: SignInOptions = {
   previewMode: false,
+  oidcOnly: false,
   ssoProviders: [],
   ssoAllowedDomains: [],
 }
@@ -183,4 +184,20 @@ test("a refused SSO sign-in explains itself", async () => {
   expect(screen.getByRole("alert").textContent).toBe(
     "There is no account for this email. Ask your admin for an invite.",
   )
+})
+
+test("oidcOnly hides email/password form and divider, leaving only SSO", async () => {
+  signInOptions = {
+    ...noOptions,
+    oidcOnly: true,
+    ssoProviders: [{ id: "oidc", name: "Nyxta" }],
+  }
+  await renderLogin()
+  expect(
+    screen.getByRole("button", { name: "Continue with Nyxta" }),
+  ).toBeDefined()
+  expect(screen.queryByLabelText(/email/i)).toBeNull()
+  expect(screen.queryByLabelText(/password/i)).toBeNull()
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull()
+  expect(screen.queryByText(/^or$/i)).toBeNull()
 })

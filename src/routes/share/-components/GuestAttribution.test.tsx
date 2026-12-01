@@ -25,7 +25,7 @@ afterEach(cleanup)
 test("signing in brings the visitor back to the drawing they were on", () => {
   render(<GuestAttribution token="a-share-token" />)
 
-  expect(screen.getByText("Made with Excaliself")).toBeTruthy()
+  expect(screen.getByText("Made with Nyxcalidraw")).toBeTruthy()
   expect(
     screen.getByRole("link", { name: "Sign in" }).getAttribute("href"),
   ).toBe("/login?redirect=/share/a-share-token")
@@ -34,6 +34,6 @@ test("signing in brings the visitor back to the drawing they were on", () => {
 test("a member who opened someone's link is offered no sign-in", () => {
   render(<GuestAttribution token="a-share-token" showSignIn={false} />)
 
-  expect(screen.getByText("Made with Excaliself")).toBeTruthy()
+  expect(screen.getByText("Made with Nyxcalidraw")).toBeTruthy()
   expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull()
 })

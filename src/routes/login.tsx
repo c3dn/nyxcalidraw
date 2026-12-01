@@ -31,7 +31,8 @@ const SSO_ERRORS: Record<string, () => string> = {
 function LoginPage() {
   const navigate = useNavigate()
   const { redirect, error } = useSearch({ from: "/login" })
-  const { previewMode, ssoProviders, ssoAllowedDomains } = Route.useLoaderData()
+  const { previewMode, oidcOnly, ssoProviders, ssoAllowedDomains } =
+    Route.useLoaderData()
 
   return (
     <AuthPage title={m.auth_login_title()} subtitle={m.auth_login_subtitle()}>
@@ -48,23 +49,26 @@ function LoginPage() {
         errorCallbackURL={
           redirect ? `/login?${new URLSearchParams({ redirect })}` : "/login"
         }
+        hideDivider={oidcOnly}
       />
-      <SignInForm
-        onSignedIn={() => navigate({ href: resolveRedirect(redirect) })}
-      >
-        <div className="space-y-1 pt-2 text-center text-xs text-muted-foreground">
-          <p>
-            {ssoAllowedDomains.length > 0
-              ? m.auth_login_new_sso({
-                  domains: new Intl.ListFormat(getLocale(), {
-                    type: "disjunction",
-                  }).format(ssoAllowedDomains),
-                })
-              : m.auth_login_invite_only()}
-          </p>
-          <p>{m.auth_login_forgot()}</p>
-        </div>
-      </SignInForm>
+      {!oidcOnly && (
+        <SignInForm
+          onSignedIn={() => navigate({ href: resolveRedirect(redirect) })}
+        >
+          <div className="space-y-1 pt-2 text-center text-xs text-muted-foreground">
+            <p>
+              {ssoAllowedDomains.length > 0
+                ? m.auth_login_new_sso({
+                    domains: new Intl.ListFormat(getLocale(), {
+                      type: "disjunction",
+                    }).format(ssoAllowedDomains),
+                  })
+                : m.auth_login_invite_only()}
+            </p>
+            <p>{m.auth_login_forgot()}</p>
+          </div>
+        </SignInForm>
+      )}
       {previewMode && <PreviewShortcuts redirect={redirect} />}
     </AuthPage>
   )

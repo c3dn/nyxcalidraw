@@ -828,6 +828,22 @@ export async function evictUser(
 }
 
 /**
+ * A member lost Team access: closes their seats in every Team Room at once.
+ */
+export async function evictUserFromTeamRooms(
+  registry: RoomRegistry,
+  userId: string,
+): Promise<void> {
+  await Promise.all(
+    [...registry.rooms.values()].map(async (room) => {
+      await room.loaded
+      if (room.access?.space !== "team") return
+      await evictSeats(registry, room, (seat) => seat.userId === userId)
+    }),
+  )
+}
+
+/**
  * Sessions ended: closes the seats that joined with them. They rejoin, and
  * the join checks the session again.
  */

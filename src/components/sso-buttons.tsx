@@ -13,6 +13,8 @@ type Props = {
   callbackURL: string
   /** Where a failed one lands, with Better Auth's ?error= code added. */
   errorCallbackURL: string
+  /** Hide the "or" divider when SSO is the sole login method. */
+  hideDivider?: boolean
 }
 
 /** "Continue with …" buttons above the password form, with an "or" rule. */
@@ -20,6 +22,7 @@ export function SsoButtons({
   providers,
   callbackURL,
   errorCallbackURL,
+  hideDivider = false,
 }: Props) {
   // The page navigates away on success, so pending never resets.
   const [pending, setPending] = useState<SsoProvider["id"] | null>(null)
@@ -55,11 +58,13 @@ export function SsoButtons({
           </Button>
         ))}
       </div>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
-        {m.auth_or()}
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      {!hideDivider && (
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          {m.auth_or()}
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      )}
     </div>
   )
 }

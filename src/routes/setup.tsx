@@ -7,10 +7,13 @@ import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { getUserCount, setupAdmin } from "@/features/admin/server"
 import { setupFieldsSchema } from "@/features/auth/schema"
+import { getSignInOptions } from "@/features/auth/server"
 import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/setup")({
   beforeLoad: async () => {
+    const { oidcOnly } = await getSignInOptions()
+    if (oidcOnly) throw redirect({ to: "/login" })
     const userCount = await getUserCount()
     if (userCount > 0) throw redirect({ to: "/login" })
   },

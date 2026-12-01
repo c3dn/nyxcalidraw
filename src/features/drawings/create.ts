@@ -6,6 +6,7 @@ import type { Db } from "@/db"
 import { drawings, type Space } from "@/db/schema"
 import { assertFolderTarget } from "@/features/folders/ownership"
 import { lockFolderTree } from "@/features/folders/tree-lock"
+import { hasTeamAccess } from "@/features/spaces/access"
 import { sceneText } from "./search"
 
 /**
@@ -30,6 +31,9 @@ export async function insertDrawing(
     const space = input.folderId
       ? await assertFolderTarget(tx, userId, input.folderId)
       : input.space
+    if (space === "team" && !(await hasTeamAccess(tx, userId))) {
+      throw new Error("Team access required")
+    }
     await tx.insert(drawings).values({
       id,
       name: input.name,

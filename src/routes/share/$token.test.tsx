@@ -129,7 +129,7 @@ test("a dead token gets the generic page — no drawing name, no sign-in gate", 
     ),
   ).toBeDefined()
   // Same anchor-as-button pattern the dead invite page uses.
-  const goHome = screen.getByRole("button", { name: "Go to Excaliself" })
+  const goHome = screen.getByRole("button", { name: "Go to Nyxcalidraw" })
   expect(goHome.getAttribute("href")).toBe("/")
   // Nothing leaks about whether a drawing exists, and a dead token never
   // offers the gate — signing in could never revive it.

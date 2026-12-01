@@ -177,7 +177,7 @@ function NewTokenDialog({
             <CopyBox label={m.settings_tokens_token_label()} value={token} />
             <CopyBox
               label={m.settings_tokens_claude_code_label()}
-              value={`claude mcp add --transport http excaliself ${window.location.origin}/api/mcp --header "Authorization: Bearer ${token}"`}
+              value={`claude mcp add --transport http nyxcalidraw ${window.location.origin}/api/mcp --header "Authorization: Bearer ${token}"`}
             />
             <DialogFooter>
               <Button size="sm" onClick={close}>

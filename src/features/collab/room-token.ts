@@ -38,7 +38,8 @@ export async function resolveRoomForToken(
       // A member who can open the drawing (its creator) edits on any link.
       canEdit:
         share.permission === "edit" ||
-        (user !== null && canAccess(share.drawing, user.id)),
+        (user !== null &&
+          canAccess(share.drawing, user.id, user.canAccessTeam !== false)),
     },
   }
 }

@@ -213,10 +213,10 @@ test("cards carry folder attribution linking to the folder page in the All view"
   expect(chip.getAttribute("href")).toBe("/folder/f1")
 })
 
-test("the tab reads All drawings · Excaliself", () => {
+test("the tab reads All drawings · Nyxcalidraw", () => {
   renderAllDrawings({ drawings: [makeDrawing({ id: "d1" })] })
 
-  expect(document.title).toBe("All drawings · Excaliself")
+  expect(document.title).toBe("All drawings · Nyxcalidraw")
 })
 
 test("the page is headed All drawings", () => {

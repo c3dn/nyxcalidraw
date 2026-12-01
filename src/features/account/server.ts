@@ -7,6 +7,7 @@ import { and, eq, ne } from "drizzle-orm"
 import z from "zod"
 import { db } from "@/db"
 import { accounts, sessions, users } from "@/db/schema"
+import { env } from "@/env"
 import {
   countOwnedContent,
   hardDeleteUser,
@@ -26,7 +27,7 @@ export const getCurrentUser = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const userId = context.session.user.id
-    const [[user], [password], teamEnabled] = await Promise.all([
+    const [[user], [password], instanceTeamEnabled] = await Promise.all([
       db
         .select({
           id: users.id,
@@ -34,6 +35,7 @@ export const getCurrentUser = createServerFn({ method: "GET" })
           name: users.name,
           image: users.image,
           role: users.role,
+          canAccessTeam: users.canAccessTeam,
         })
         .from(users)
         .where(eq(users.id, userId)),
@@ -46,10 +48,12 @@ export const getCurrentUser = createServerFn({ method: "GET" })
             eq(accounts.providerId, "credential"),
           ),
         ),
-      isTeamEnabled(db),
+      env.OIDC_ONLY ? Promise.resolve(true) : isTeamEnabled(db),
     ])
     if (!user) throw new Error("User not found")
-    return { ...user, hasPassword: password !== undefined, teamEnabled }
+    const { canAccessTeam, ...publicUser } = user
+    const teamEnabled = canAccessTeam && instanceTeamEnabled
+    return { ...publicUser, hasPassword: password !== undefined, teamEnabled }
   })
 
 export type ChangeEmailResult =

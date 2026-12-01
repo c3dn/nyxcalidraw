@@ -33,7 +33,7 @@ export async function resolveRoomForDrawing(
     .where(eq(drawings.id, drawingId))
   if (
     !drawing ||
-    !canAccess(drawing, user.id) ||
+    !canAccess(drawing, user.id, user.canAccessTeam !== false) ||
     drawing.space !== "team" ||
     drawing.deletedAt !== null
   )

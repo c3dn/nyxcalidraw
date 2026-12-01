@@ -1,7 +1,7 @@
 import type { SQL } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { expect, test } from "vitest"
-import { drawings, folders, shareRedirects, shares } from "@/db/schema"
+import { drawings, folders, shareRedirects, shares, users } from "@/db/schema"
 import { inPrivateSpaceOf } from "./access"
 import { expectCondition } from "./expect-condition"
 import { moveToTeam } from "./move-to-team"
@@ -19,12 +19,13 @@ const toSql = (where: SQL) => new PgDialect().sqlToQuery(where)
  * recorded, and so are locks with the number of reads before them.
  */
 function fakeDb(
-  selects: { folders?: Row[][]; drawings?: Row[][] },
+  selects: { folders?: Row[][]; drawings?: Row[][]; canAccessTeam?: boolean },
   deleted: Row[] = [],
 ) {
   const queues = new Map<unknown, Row[][]>([
     [folders, [...(selects.folders ?? [])]],
     [drawings, [...(selects.drawings ?? [])]],
+    [users, [[{ canAccessTeam: selects.canAccessTeam ?? true }]]],
   ])
   const reads: { table: unknown; where: SQL }[] = []
   const writes: Write[] = []
@@ -38,7 +39,7 @@ function fakeDb(
     select: () => ({
       from: (table: unknown) => ({
         where: (where: SQL) => {
-          reads.push({ table, where })
+          if (table !== users) reads.push({ table, where })
           return Promise.resolve(queues.get(table)?.shift() ?? [])
         },
       }),
@@ -240,4 +241,16 @@ test("a target that is not a live Team folder is refused", async () => {
   const { sql, params } = toSql(reads[0].where)
   expect(sql).toContain(`"folders"."space" = `)
   expect(params).toContain("team")
+})
+
+test("a member without Team access cannot move drawings into Team", async () => {
+  const { db, writes } = fakeDb({
+    drawings: [[{ id: "d1" }]],
+    canAccessTeam: false,
+  })
+
+  await expect(
+    moveToTeam(db, "user-1", { type: "drawing", id: "d1" }, null),
+  ).rejects.toThrow("Team access required")
+  expect(writes).toEqual([])
 })

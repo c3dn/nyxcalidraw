@@ -63,7 +63,12 @@ const changeBudget = createRateLimiter({
  */
 export const getLibrary = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => libraryResponse(await readLibraryJson(db)))
+  .handler(async ({ context }) => {
+    if (context.session.user.canAccessTeam === false) {
+      return libraryResponse("[]")
+    }
+    return libraryResponse(await readLibraryJson(db))
+  })
 
 /**
  * Adds and removes items, so members editing at once never overwrite each
@@ -77,6 +82,9 @@ export const changeLibrary = createServerFn({ method: "POST" })
     z.object({ add: z.array(libraryItem), remove: z.array(z.string()) }),
   )
   .handler(async ({ data, context }) => {
+    if (context.session.user.canAccessTeam === false) {
+      return new Response("Team access required", { status: 403 })
+    }
     if (!changeBudget.allow(context.session.user.id, Date.now()))
       return refusal(429, m.library_error_rate_limited())
     if (

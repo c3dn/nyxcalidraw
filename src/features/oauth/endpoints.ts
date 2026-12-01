@@ -58,7 +58,7 @@ export function protectedResourceMetadata(request: Request) {
     resource: mcpResource(origin),
     authorization_servers: [origin],
     bearer_methods_supported: ["header"],
-    resource_name: "Excaliself",
+    resource_name: "Nyxcalidraw",
   })
 }
 

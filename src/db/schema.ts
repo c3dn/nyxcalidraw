@@ -26,6 +26,7 @@ export const users = pgTable("users", {
   role: text("role", { enum: ["admin", "user"] })
     .notNull()
     .default("user"),
+  canAccessTeam: boolean("can_access_team").notNull().default(true),
   createdAt: timestamp("createdAt")
     .notNull()
     .$defaultFn(() => new Date()),

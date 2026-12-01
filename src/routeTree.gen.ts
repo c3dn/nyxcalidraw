@@ -37,6 +37,7 @@ import { Route as AppSettingsInvitesRouteImport } from './routes/_app/settings/i
 import { Route as AppSettingsMcpRouteImport } from './routes/_app/settings/mcp'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiInternalSyncUserRouteImport } from './routes/api/internal/sync-user'
 import { Route as ApiOauthRegisterRouteImport } from './routes/api/oauth/register'
 import { Route as ApiOauthTokenRouteImport } from './routes/api/oauth/token'
 import { Route as DotwellKnownOauthProtectedResourceApiMcpRouteImport } from './routes/[.]well-known/oauth-protected-resource/api.mcp'
@@ -184,6 +185,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalSyncUserRoute = ApiInternalSyncUserRouteImport.update({
+  id: '/api/internal/sync-user',
+  path: '/api/internal/sync-user',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOauthRegisterRoute = ApiOauthRegisterRouteImport.update({
   id: '/api/oauth/register',
   path: '/api/oauth/register',
@@ -238,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/settings/mcp': typeof AppSettingsMcpRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/internal/sync-user': typeof ApiInternalSyncUserRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
@@ -271,6 +278,7 @@ export interface FileRoutesByTo {
   '/settings/mcp': typeof AppSettingsMcpRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/internal/sync-user': typeof ApiInternalSyncUserRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceIndexRoute
@@ -307,6 +315,7 @@ export interface FileRoutesById {
   '/_app/settings/mcp': typeof AppSettingsMcpRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/internal/sync-user': typeof ApiInternalSyncUserRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
@@ -343,6 +352,7 @@ export interface FileRouteTypes {
     | '/settings/mcp'
     | '/settings/members'
     | '/api/auth/$'
+    | '/api/internal/sync-user'
     | '/api/oauth/register'
     | '/api/oauth/token'
     | '/.well-known/oauth-protected-resource/'
@@ -376,6 +386,7 @@ export interface FileRouteTypes {
     | '/settings/mcp'
     | '/settings/members'
     | '/api/auth/$'
+    | '/api/internal/sync-user'
     | '/api/oauth/register'
     | '/api/oauth/token'
     | '/.well-known/oauth-protected-resource'
@@ -411,6 +422,7 @@ export interface FileRouteTypes {
     | '/_app/settings/mcp'
     | '/_app/settings/members'
     | '/api/auth/$'
+    | '/api/internal/sync-user'
     | '/api/oauth/register'
     | '/api/oauth/token'
     | '/.well-known/oauth-protected-resource/'
@@ -437,6 +449,7 @@ export interface RootRouteChildren {
   PreviewLoginRoute: typeof PreviewLoginRoute
   ShareTokenRoute: typeof ShareTokenRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiInternalSyncUserRoute: typeof ApiInternalSyncUserRoute
   ApiOauthRegisterRoute: typeof ApiOauthRegisterRoute
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
   DotwellKnownOauthProtectedResourceIndexRoute: typeof DotwellKnownOauthProtectedResourceIndexRoute
@@ -643,6 +656,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/sync-user': {
+      id: '/api/internal/sync-user'
+      path: '/api/internal/sync-user'
+      fullPath: '/api/internal/sync-user'
+      preLoaderRoute: typeof ApiInternalSyncUserRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/oauth/register': {
       id: '/api/oauth/register'
       path: '/api/oauth/register'
@@ -741,6 +761,7 @@ const rootRouteChildren: RootRouteChildren = {
   PreviewLoginRoute: PreviewLoginRoute,
   ShareTokenRoute: ShareTokenRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiInternalSyncUserRoute: ApiInternalSyncUserRoute,
   ApiOauthRegisterRoute: ApiOauthRegisterRoute,
   ApiOauthTokenRoute: ApiOauthTokenRoute,
   DotwellKnownOauthProtectedResourceIndexRoute:

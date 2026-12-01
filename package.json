@@ -1,6 +1,6 @@
 {
-  "name": "excaliself",
-  "version": "0.15.0",
+  "name": "nyxcalidraw",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {

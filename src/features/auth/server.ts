@@ -9,6 +9,7 @@ import { ssoProviders } from "./sso"
 export const getSignInOptions = createServerFn({ method: "GET" }).handler(
   () => ({
     previewMode: env.PREVIEW_MODE,
+    oidcOnly: env.OIDC_ONLY,
     ssoProviders,
     ssoAllowedDomains: ssoProviders.length > 0 ? env.SSO_ALLOWED_DOMAINS : [],
   }),

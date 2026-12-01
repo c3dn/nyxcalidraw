@@ -18,6 +18,7 @@ export function SignInGate({ drawingName, onSignedIn }: Props) {
   })
   // The share page is client-only, so location is always there.
   const here = window.location.pathname
+  const oidcOnly = data?.oidcOnly ?? false
 
   return (
     <AuthPage
@@ -29,12 +30,15 @@ export function SignInGate({ drawingName, onSignedIn }: Props) {
         callbackURL={here}
         // /login shows why SSO failed, then returns here.
         errorCallbackURL={`/login?${new URLSearchParams({ redirect: here })}`}
+        hideDivider={oidcOnly}
       />
-      <SignInForm onSignedIn={onSignedIn}>
-        <p className="pt-2 text-center text-xs text-muted-foreground">
-          {m.guest_gate_return()}
-        </p>
-      </SignInForm>
+      {!oidcOnly && (
+        <SignInForm onSignedIn={onSignedIn}>
+          <p className="pt-2 text-center text-xs text-muted-foreground">
+            {m.guest_gate_return()}
+          </p>
+        </SignInForm>
+      )}
     </AuthPage>
   )
 }

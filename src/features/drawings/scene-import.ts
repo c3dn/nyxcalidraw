@@ -11,6 +11,7 @@ import {
 } from "@/features/collab/room-files"
 import { assertFolderTarget } from "@/features/folders/ownership"
 import { lockFolderTree, type Tx } from "@/features/folders/tree-lock"
+import { hasTeamAccess } from "@/features/spaces/access"
 import { dataUrlToBytes } from "./file-bytes"
 import { referencedFileIds } from "./scene-write"
 import { sceneText } from "./search"
@@ -143,6 +144,9 @@ export async function importDrawing(
     const space = input.folderId
       ? await assertFolderTarget(tx, userId, input.folderId)
       : input.space
+    if (space === "team" && !(await hasTeamAccess(tx, userId))) {
+      throw new Error("Team access required")
+    }
     const now = new Date()
     const importedAt = new Date(Math.min(input.lastModified, now.getTime()))
     const id = await insertPreparedDrawing(tx, prepared, {

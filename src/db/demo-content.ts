@@ -138,7 +138,7 @@ export const demoDrawings: DemoDrawing[] = [
     minutesAgo: 5,
     starred: true,
     elements: [
-      text("welcome-title", [0, 0], "Welcome to Excaliself", 36),
+      text("welcome-title", [0, 0], "Welcome to Nyxcalidraw", 36),
       text(
         "welcome-body",
         [0, 70],
@@ -213,7 +213,7 @@ export const demoDrawings: DemoDrawing[] = [
       text("system-browser-label", [45, 28], "Browser"),
       arrow("system-arrow-1", [190, 40], [100, 0]),
       shape("rectangle", "system-app", [300, 0, 180, 80], "#b2f2bb"),
-      text("system-app-label", [340, 28], "Excaliself"),
+      text("system-app-label", [340, 28], "Nyxcalidraw"),
       arrow("system-arrow-2", [490, 40], [100, 0]),
       shape("ellipse", "system-db", [600, -10, 160, 100], "#ffec99"),
       text("system-db-label", [640, 28], "Postgres"),

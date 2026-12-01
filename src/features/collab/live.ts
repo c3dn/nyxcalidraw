@@ -28,11 +28,15 @@ export const MAX_LIVE_AVATARS = 4
  * don't count; a Room that failed to load is never shown. A member counts
  * once however many tabs they have; each guest connection is one person.
  */
-export function liveFor(registry: RoomRegistry, userId: string): LiveSnapshot {
+export function liveFor(
+  registry: RoomRegistry,
+  userId: string,
+  canAccessTeam = true,
+): LiveSnapshot {
   const drawings: LiveDrawing[] = []
   const inTeam = new Set<string>()
   for (const [drawingId, room] of registry.rooms) {
-    if (!room.access || !canAccess(room.access, userId)) continue
+    if (!room.access || !canAccess(room.access, userId, canAccessTeam)) continue
 
     // Keyed by userId, or by connection id for guests.
     const people = new Map<string, LiveParticipant>()

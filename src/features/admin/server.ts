@@ -6,6 +6,7 @@ import { count, eq, or } from "drizzle-orm"
 import z from "zod"
 import { db } from "@/db"
 import { sessions, users } from "@/db/schema"
+import { env } from "@/env"
 import { translateAuthError } from "@/features/auth/api-error"
 import { setupFieldsSchema } from "@/features/auth/schema"
 import { endRooms, rooms } from "@/features/collab/room-registry"
@@ -30,6 +31,9 @@ export const getUserCount = createServerFn({ method: "GET" }).handler(
 export const setupAdmin = createServerFn({ method: "POST" })
   .validator(setupFieldsSchema)
   .handler(async ({ data }) => {
+    if (env.OIDC_ONLY) {
+      throw redirect({ to: "/login" })
+    }
     const userCount = await getUserCount()
     if (userCount > 0) {
       throw redirect({ to: "/login" })

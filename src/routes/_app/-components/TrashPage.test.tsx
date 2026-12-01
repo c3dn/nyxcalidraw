@@ -523,10 +523,10 @@ test("the palette row closes into the count-aware dialog — nothing fires from 
   expect(emptyTrash).toHaveBeenCalledTimes(1)
 })
 
-test("the tab reads Trash · Excaliself", () => {
+test("the tab reads Trash · Nyxcalidraw", () => {
   renderTrashPage()
 
-  expect(document.title).toBe("Trash · Excaliself")
+  expect(document.title).toBe("Trash · Nyxcalidraw")
 })
 
 test("loading holds the grid with the delayed skeleton, not a spinner", () => {

@@ -1,4 +1,4 @@
-export const REPO_URL = "https://github.com/maciekzygmunt/excaliself"
+export const REPO_URL = "https://github.com/c3dn/nyxcalidraw"
 
 // GitHub's logo. Used in place of a star icon, which the app uses for starred drawings.
 export function GitHubMark({ className }: { className?: string }) {

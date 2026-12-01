@@ -34,7 +34,7 @@ function unauthorized(origin: string, sentToken: boolean): Response {
     {
       error: "invalid_token",
       error_description:
-        "Sign in with OAuth, or send an Excaliself access token as Authorization: Bearer <token>. Make one in Settings, under MCP.",
+        "Sign in with OAuth, or send a Nyxcalidraw access token as Authorization: Bearer <token>. Make one in Settings, under MCP.",
     },
     {
       status: 401,

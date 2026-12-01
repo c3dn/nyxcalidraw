@@ -68,6 +68,11 @@ export const env = createEnv({
     OIDC_CLIENT_SECRET: z.string().optional(),
     // Button label: "Continue with <OIDC_NAME>".
     OIDC_NAME: z.string().default("SSO"),
+    // Disable local email/password sign-in and let Keycloak / OIDC manage all
+    // accounts, roles, and Team access directly.
+    OIDC_ONLY: flag(),
+    // Shared bearer token for live role/revocation sync from Nyxta projekt-dienst.
+    NYXTA_SYNC_SECRET: z.string().min(32).optional(),
     // Email domains whose people get an account on their first SSO sign-in.
     SSO_ALLOWED_DOMAINS: list().transform((domains) =>
       domains.map((domain) => domain.toLowerCase()),

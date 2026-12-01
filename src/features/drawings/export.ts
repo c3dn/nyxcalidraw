@@ -85,6 +85,6 @@ export async function exportDrawings(drawings: { id: string }[]) {
   )
   const date = new Date().toISOString().slice(0, 10)
   downloadFile(
-    new File([zip], `excaliself-${date}.zip`, { type: "application/zip" }),
+    new File([zip], `nyxcalidraw-${date}.zip`, { type: "application/zip" }),
   )
 }

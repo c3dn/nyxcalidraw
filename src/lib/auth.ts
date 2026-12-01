@@ -105,15 +105,16 @@ export const auth = betterAuth({
     },
     user: {
       update: {
-        // SSO sign-in overrides the user with the IdP's profile (see sso.ts),
-        // only to refresh the photo. Name and email stay the member's own.
-        // Better Auth merges a returned `data`, so drop the keys in place.
-        // No photo from the IdP clears the old one.
+        // SSO sign-in overrides the user with the IdP's profile (see sso.ts)
+        // to refresh the photo as well as IdP-managed role and Team access.
+        // Name and email stay the member's own.
         before: async (user, ctx) => {
-          if (!ctx?.path.includes("/callback/") || !("image" in user)) return
-          for (const key of Object.keys(user))
-            if (key !== "image") delete user[key as keyof typeof user]
-          user.image ??= null
+          if (!ctx?.path.includes("/callback/")) return
+          const keep = new Set(["image", "role", "canAccessTeam"])
+          for (const key of Object.keys(user)) {
+            if (!keep.has(key)) delete user[key as keyof typeof user]
+          }
+          if ("image" in user) user.image ??= null
         },
       },
     },
@@ -134,6 +135,11 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-up/email" && ctx.request) {
         throw new APIError("FORBIDDEN", {
           message: "Sign-up is invite-only",
+        })
+      }
+      if (env.OIDC_ONLY && ctx.path === "/sign-in/email" && ctx.request) {
+        throw new APIError("FORBIDDEN", {
+          message: "Password sign-in is disabled",
         })
       }
       // The app signs in with the redirect flow only. The ID token branch
@@ -182,6 +188,13 @@ export const auth = betterAuth({
         type: "string",
         required: false,
         defaultValue: "user",
+        input: false,
+        returned: true,
+      },
+      canAccessTeam: {
+        type: "boolean",
+        required: false,
+        defaultValue: true,
         input: false,
         returned: true,
       },
