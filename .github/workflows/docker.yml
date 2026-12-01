@@ -3,6 +3,7 @@ name: Docker
 # PRs: build the image and boot every deploy compose file against it.
 # main / v*.*.* tags: same smoke test, then publish multi-arch to GHCR.
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
