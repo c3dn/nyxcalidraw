@@ -502,3 +502,116 @@ test("an empty or all-deleted scene has nothing to draw", async () => {
     await renderSvg([{ ...scene[0], isDeleted: true }], new Map(), options),
   ).toBeNull()
 })
+
+test("crops to a scene-coordinate rectangle and omits off-crop elements", async () => {
+  const elements = [
+    {
+      ...base,
+      id: "left-box",
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 120,
+      height: 80,
+      seed: 21,
+      boundElements: [{ id: "left-text", type: "text" }],
+    },
+    text({
+      id: "left-text",
+      x: 10,
+      y: 25,
+      text: "Secret Left",
+      containerId: "left-box",
+      seed: 22,
+    }),
+    {
+      ...base,
+      id: "right-box",
+      type: "rectangle",
+      x: 500,
+      y: 100,
+      width: 140,
+      height: 90,
+      seed: 23,
+      boundElements: [{ id: "right-text", type: "text" }],
+    },
+    text({
+      id: "right-text",
+      x: 520,
+      y: 130,
+      text: "Visible Right",
+      containerId: "right-box",
+      seed: 24,
+    }),
+  ]
+
+  const full = await renderSvg(elements, new Map(), { ...options, padding: 16 })
+  expect(full?.sceneOriginX).toBe(-16)
+  expect(full?.sceneOriginY).toBe(-16)
+  expect(full?.svg).toContain("Secret Left")
+  expect(full?.svg).toContain("Visible Right")
+
+  const cropped = await renderSvg(elements, new Map(), {
+    ...options,
+    padding: 16,
+    crop: { x: 480, y: 80, width: 180, height: 130 },
+  })
+  expect(cropped).not.toBeNull()
+  expect(cropped?.sceneOriginX).toBe(480)
+  expect(cropped?.sceneOriginY).toBe(80)
+  expect(cropped?.sceneWidth).toBe(180)
+  expect(cropped?.sceneHeight).toBe(130)
+  expect(cropped?.svg).toContain('viewBox="0 0 180 130"')
+  expect(cropped?.svg).toContain('overflow="hidden"')
+  expect(cropped?.svg).toContain("Visible Right")
+  expect(cropped?.svg).not.toContain("Secret Left")
+
+  // Empty crop region yields null.
+  const emptyCrop = await renderSvg(elements, new Map(), {
+    ...options,
+    crop: { x: 2000, y: 2000, width: 100, height: 100 },
+  })
+  expect(emptyCrop).toBeNull()
+})
+
+test("reports frames in scene coordinates and omits frame title when cropping strictly inside frame", async () => {
+  const elements = [
+    {
+      ...base,
+      id: "frame-1",
+      type: "frame",
+      name: "Architecture",
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 180,
+    },
+    text({
+      id: "inside-text",
+      x: 140,
+      y: 260,
+      text: "Inside Frame",
+      frameId: "frame-1",
+      seed: 31,
+    }),
+  ]
+
+  const full = await renderSvg(elements, new Map(), { ...options, padding: 16 })
+  expect(full?.frames).toEqual([
+    {
+      id: "frame-1",
+      name: "Architecture",
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 180,
+    },
+  ])
+
+  const croppedToFrame = await renderSvg(elements, new Map(), {
+    ...options,
+    crop: { x: 100, y: 200, width: 300, height: 180 },
+  })
+  expect(croppedToFrame?.svg).toContain("Inside Frame")
+  expect(croppedToFrame?.svg).not.toContain(">Architecture</text>")
+})

@@ -28,6 +28,22 @@ import {
 } from "./shape"
 import { stickyNoteFooter, stickyNotePath } from "./sticky-note"
 
+export type ExportCrop = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type ExportFrameSummary = {
+  id: string
+  name: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export type ExportOptions = {
   darkMode: boolean
   /** Fill the canvas color behind the drawing. */
@@ -43,6 +59,8 @@ export type ExportOptions = {
    * rasterizer knows them; it gets the files in `fontFiles`.
    */
   target: FontTarget
+  /** Optional scene-coordinate crop rectangle. When set, only this region is exported. */
+  crop?: ExportCrop
 }
 
 /** An image element's file, by its fileId. */
@@ -632,9 +650,38 @@ function renderImage(
   )
 }
 
+function boundsIntersect(a: Bounds, b: Bounds, margin = 0): boolean {
+  return (
+    a[0] - margin < b[2] &&
+    a[2] + margin > b[0] &&
+    a[1] - margin < b[3] &&
+    a[3] + margin > b[1]
+  )
+}
+
+function intersectBounds(a: Bounds, b: Bounds): Bounds | null {
+  const x1 = Math.max(a[0], b[0])
+  const y1 = Math.max(a[1], b[1])
+  const x2 = Math.min(a[2], b[2])
+  const y2 = Math.min(a[3], b[3])
+  return x1 <= x2 && y1 <= y2 ? [x1, y1, x2, y2] : null
+}
+
+/** True when the scene has at least one non-deleted drawable element. */
+export function hasDrawnElements(
+  rawElements: readonly Record<string, unknown>[],
+): boolean {
+  return rawElements.some(
+    (element) =>
+      !element.isDeleted &&
+      typeof element.type === "string" &&
+      DRAWN_TYPES.has(element.type),
+  )
+}
+
 /**
  * The drawing as an SVG document, with its fonts embedded. Null when it has
- * nothing to draw.
+ * nothing to draw (or when a crop rectangle contains no visible elements).
  */
 export async function renderSvg(
   rawElements: readonly Record<string, unknown>[],
@@ -644,6 +691,16 @@ export async function renderSvg(
   svg: string
   width: number
   height: number
+  /** Top-left scene X coordinate corresponding to SVG x=0. */
+  sceneOriginX: number
+  /** Top-left scene Y coordinate corresponding to SVG y=0. */
+  sceneOriginY: number
+  /** Scene width before scale (equals the SVG viewBox width). */
+  sceneWidth: number
+  /** Scene height before scale (equals the SVG viewBox height). */
+  sceneHeight: number
+  /** Non-deleted frames in the drawing, in scene coordinates. */
+  frames: ExportFrameSummary[]
   /** For a PNG: the font files its text needs. */
   fontFiles: string[]
 } | null> {
@@ -654,11 +711,15 @@ export async function renderSvg(
   if (elements.length === 0) return null
   const byId = new Map(elements.map((element) => [element.id, element]))
 
-  const forRender = elements.flatMap((element) =>
-    FRAME_TYPES.has(element.type)
-      ? [frameLabel(element, options.darkMode), element]
-      : [element],
-  )
+  const syntheticFrameLabels = new Set<Element>()
+  const forRender = elements.flatMap((element) => {
+    if (FRAME_TYPES.has(element.type)) {
+      const label = frameLabel(element, options.darkMode)
+      syntheticFrameLabels.add(label)
+      return [label, element]
+    }
+    return [element]
+  })
 
   const scene: Scene = {
     byId,
@@ -684,14 +745,93 @@ export async function renderSvg(
     bounds[2] = Math.max(bounds[2], x2)
     bounds[3] = Math.max(bounds[3], y2)
   }
+
+  const crop = options.crop
+  const cropBounds: Bounds | null = crop
+    ? [crop.x, crop.y, crop.x + crop.width, crop.y + crop.height]
+    : null
+
   const { padding } = options
-  const width = bounds[2] - bounds[0] + padding * 2
-  const height = bounds[3] - bounds[1] + padding * 2
-  scene.offsetX = -bounds[0] + padding
-  scene.offsetY = -bounds[1] + padding
+  const originX = crop ? crop.x : bounds[0] - padding
+  const originY = crop ? crop.y : bounds[1] - padding
+  const width = crop ? crop.width : bounds[2] - bounds[0] + padding * 2
+  const height = crop ? crop.height : bounds[3] - bounds[1] + padding * 2
+  scene.offsetX = -originX
+  scene.offsetY = -originY
+
+  const isElementInCrop = (element: Element): boolean => {
+    if (!cropBounds) return true
+    const own = elementBounds(element, shapeOf(scene, element))
+    const container =
+      element.type === "text" && element.containerId
+        ? byId.get(element.containerId)
+        : undefined
+    const frame = element.frameId ? byId.get(element.frameId) : undefined
+    const containingFrame =
+      frame && FRAME_TYPES.has(frame.type) ? frame : undefined
+    const visible =
+      containingFrame && element.type !== "arrow" && container?.type !== "arrow"
+        ? intersectBounds(
+            own,
+            elementBounds(containingFrame, shapeOf(scene, containingFrame)),
+          )
+        : own
+    if (!visible) return false
+    const margin = syntheticFrameLabels.has(element)
+      ? 0
+      : element.type === "text"
+        ? 4
+        : Math.max(element.strokeWidth * 2, 12)
+    return boundsIntersect(visible, cropBounds, margin)
+  }
+
+  // Bound text draws right after its container; embeds draw on top.
+  const order = [
+    ...forRender.filter((element) => !IFRAME_TYPES.has(element.type)),
+    ...forRender.filter((element) => IFRAME_TYPES.has(element.type)),
+  ]
+  const body: string[] = []
+  const renderedElements: Element[] = []
+  for (const element of order) {
+    if (
+      element.type === "text" &&
+      element.containerId &&
+      byId.has(element.containerId)
+    )
+      continue
+    const boundText = element.boundTextId
+      ? byId.get(element.boundTextId)
+      : undefined
+    if (cropBounds) {
+      const selfVisible = isElementInCrop(element)
+      const textVisible =
+        boundText?.type === "text" && isElementInCrop(boundText)
+      if (!selfVisible && !textVisible) continue
+    }
+    body.push(renderElement(scene, element))
+    renderedElements.push(element)
+    if (boundText?.type === "text") {
+      body.push(renderElement(scene, boundText))
+      renderedElements.push(boundText)
+    }
+  }
+
+  if (cropBounds && body.length === 0) return null
+
+  const referencedFrameIds = cropBounds
+    ? new Set(
+        renderedElements
+          .map((element) => element.frameId)
+          .filter((id): id is string => Boolean(id)),
+      )
+    : null
 
   const frameClips = elements
-    .filter((element) => FRAME_TYPES.has(element.type))
+    .filter(
+      (element) =>
+        FRAME_TYPES.has(element.type) &&
+        (!referencedFrameIds || referencedFrameIds.has(element.id)),
+    )
     .map((frame) =>
       tag(
         "clipPath",
@@ -706,30 +846,10 @@ export async function renderSvg(
       ),
     )
 
-  // Bound text draws right after its container; embeds draw on top.
-  const order = [
-    ...forRender.filter((element) => !IFRAME_TYPES.has(element.type)),
-    ...forRender.filter((element) => IFRAME_TYPES.has(element.type)),
-  ]
-  const body: string[] = []
-  for (const element of order) {
-    if (
-      element.type === "text" &&
-      element.containerId &&
-      byId.has(element.containerId)
-    )
-      continue
-    body.push(renderElement(scene, element))
-    const boundText = element.boundTextId
-      ? byId.get(element.boundTextId)
-      : undefined
-    if (boundText?.type === "text") body.push(renderElement(scene, boundText))
-  }
-
   const textsByFamily = new Map<number, string>()
   const addText = (fontFamily: number, text: string) =>
     textsByFamily.set(fontFamily, (textsByFamily.get(fontFamily) ?? "") + text)
-  for (const element of forRender) {
+  for (const element of renderedElements) {
     const text = IFRAME_TYPES.has(element.type) ? embedLabel(element) : element
     if (text.type === "text") addText(text.fontFamily, text.originalText)
     // A sticky note's date is in Helvetica, which a PNG has a font file for.
@@ -766,6 +886,7 @@ export async function renderSvg(
       viewBox: `0 0 ${width} ${height}`,
       width: width * options.scale,
       height: height * options.scale,
+      overflow: crop ? "hidden" : undefined,
       filter: options.darkMode ? THEME_FILTER : undefined,
     },
     `<!-- svg-source:excalidraw -->${tag(
@@ -774,10 +895,33 @@ export async function renderSvg(
       [...frameClips, style, ...scene.defs].join(""),
     )}${background}${body.join("")}`,
   )
+
+  const frames: ExportFrameSummary[] = elements
+    .filter(
+      (element) =>
+        FRAME_TYPES.has(element.type) &&
+        element.width > 0 &&
+        element.height > 0,
+    )
+    .map((frame) => ({
+      id: frame.id,
+      name: frameName(frame),
+      x: Math.round(frame.x * 100) / 100,
+      y: Math.round(frame.y * 100) / 100,
+      width: Math.round(frame.width * 100) / 100,
+      height: Math.round(frame.height * 100) / 100,
+    }))
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+
   return {
     svg,
     width: width * options.scale,
     height: height * options.scale,
+    sceneOriginX: originX,
+    sceneOriginY: originY,
+    sceneWidth: width,
+    sceneHeight: height,
+    frames,
     fontFiles:
       options.target === "png"
         ? fontFilesFor(textsByFamily, "png").map(({ file }) => file)

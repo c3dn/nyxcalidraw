@@ -279,3 +279,63 @@ test("exports SVG with metadata headers, rejects empty canvas with 422, returns 
   )
   expect(foreignRes.status).toBe(404)
 })
+
+test("exports cropped SVG with scene origin headers, rejects invalid crop with 400 and empty crop with 422", async () => {
+  // sampleElement is at x=10, y=20, width=120, height=60
+  const uncropped = await handleBlogExportDrawing(
+    db,
+    authedRequest(
+      "/api/internal/blog/drawings/blog-d-alice-private/export?preview=1",
+      alice.email,
+    ),
+    "blog-d-alice-private",
+    SECRET,
+  )
+  expect(uncropped.status).toBe(200)
+  expect(uncropped.headers.get("x-drawing-origin-x")).toBe("-6")
+  expect(uncropped.headers.get("x-drawing-origin-y")).toBe("4")
+  expect(uncropped.headers.get("x-drawing-scene-width")).toBe("152")
+  expect(uncropped.headers.get("x-drawing-scene-height")).toBe("92")
+  expect(uncropped.headers.get("x-drawing-cropped")).toBeNull()
+
+  const cropped = await handleBlogExportDrawing(
+    db,
+    authedRequest(
+      "/api/internal/blog/drawings/blog-d-alice-private/export?cropX=0&cropY=10&cropW=80&cropH=50",
+      alice.email,
+    ),
+    "blog-d-alice-private",
+    SECRET,
+  )
+  expect(cropped.status).toBe(200)
+  expect(cropped.headers.get("x-drawing-cropped")).toBe("1")
+  expect(cropped.headers.get("x-drawing-origin-x")).toBe("0")
+  expect(cropped.headers.get("x-drawing-origin-y")).toBe("10")
+  expect(cropped.headers.get("x-drawing-width")).toBe("80")
+  expect(cropped.headers.get("x-drawing-height")).toBe("50")
+  expect(await cropped.text()).toContain('viewBox="0 0 80 50"')
+
+  const invalidCrop = await handleBlogExportDrawing(
+    db,
+    authedRequest(
+      "/api/internal/blog/drawings/blog-d-alice-private/export?cropX=0&cropY=0&cropW=-10&cropH=50",
+      alice.email,
+    ),
+    "blog-d-alice-private",
+    SECRET,
+  )
+  expect(invalidCrop.status).toBe(400)
+  expect(await invalidCrop.json()).toEqual({ error: "invalid_crop" })
+
+  const emptyCrop = await handleBlogExportDrawing(
+    db,
+    authedRequest(
+      "/api/internal/blog/drawings/blog-d-alice-private/export?cropX=1000&cropY=1000&cropW=100&cropH=100",
+      alice.email,
+    ),
+    "blog-d-alice-private",
+    SECRET,
+  )
+  expect(emptyCrop.status).toBe(422)
+  expect(await emptyCrop.json()).toEqual({ error: "crop_empty" })
+})

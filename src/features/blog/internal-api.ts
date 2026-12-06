@@ -16,11 +16,16 @@ import { matchDrawing, parseSceneElements } from "@/features/drawings/search"
 import { listFolders } from "@/features/folders/list"
 import { folderPaths } from "@/features/folders/subtree"
 import { listUpdates } from "@/features/list-updates/hub"
-import { exportImage } from "@/features/mcp/export/image"
+import {
+  type ExportCrop,
+  type ExportFrameSummary,
+  exportImage,
+} from "@/features/mcp/export/image"
 import {
   loadImageFiles,
   sceneBackgroundColor,
 } from "@/features/mcp/export/scene-data"
+import { hasDrawnElements } from "@/features/mcp/export/svg"
 import { accessibleTo, hasTeamAccess } from "@/features/spaces/access"
 
 export const USER_EMAIL_HEADER = "x-nyxta-user-email"
@@ -225,6 +230,58 @@ export async function handleBlogCreateDrawing(
   }
 }
 
+const MAX_CROP_EXTENT = 100_000
+const MAX_CROP_COORD = 1_000_000
+const MAX_FRAMES_HEADER_CHARS = 6_000
+
+function parseCropQuery(
+  url: URL,
+): { ok: true; crop: ExportCrop | undefined } | { ok: false } {
+  const rawX = url.searchParams.get("cropX")
+  const rawY = url.searchParams.get("cropY")
+  const rawW = url.searchParams.get("cropW")
+  const rawH = url.searchParams.get("cropH")
+  if (rawX === null && rawY === null && rawW === null && rawH === null) {
+    return { ok: true, crop: undefined }
+  }
+  if (rawX === null || rawY === null || rawW === null || rawH === null) {
+    return { ok: false }
+  }
+  const x = Number(rawX)
+  const y = Number(rawY)
+  const width = Number(rawW)
+  const height = Number(rawH)
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    Math.abs(x) > MAX_CROP_COORD ||
+    Math.abs(y) > MAX_CROP_COORD ||
+    width < 1 ||
+    height < 1 ||
+    width > MAX_CROP_EXTENT ||
+    height > MAX_CROP_EXTENT
+  ) {
+    return { ok: false }
+  }
+  return { ok: true, crop: { x, y, width, height } }
+}
+
+function encodeFramesHeader(frames: ExportFrameSummary[]): string | null {
+  if (frames.length === 0) return null
+  const compact = frames.slice(0, 50).map((f) => ({
+    id: f.id,
+    name: f.name.slice(0, 60),
+    x: f.x,
+    y: f.y,
+    width: f.width,
+    height: f.height,
+  }))
+  const encoded = encodeURIComponent(JSON.stringify(compact))
+  return encoded.length <= MAX_FRAMES_HEADER_CHARS ? encoded : null
+}
+
 export async function handleBlogExportDrawing(
   db: Db,
   request: Request,
@@ -237,6 +294,11 @@ export async function handleBlogExportDrawing(
   const { user } = resolved
   const url = new URL(request.url)
   const isPreview = url.searchParams.get("preview") === "1"
+  const parsedCrop = parseCropQuery(url)
+  if (!parsedCrop.ok) {
+    return jsonResponse({ error: "invalid_crop" }, 400)
+  }
+  const { crop } = parsedCrop
 
   const [drawing] = await db
     .select({
@@ -272,8 +334,9 @@ export async function handleBlogExportDrawing(
     darkMode: false,
     background: false,
     backgroundColor: sceneBackgroundColor(drawing.data),
-    padding: isPreview ? 12 : 16,
+    padding: 16,
     scale: 1,
+    crop,
   })
 
   if (!image) {
@@ -283,20 +346,35 @@ export async function handleBlogExportDrawing(
         headers: { "Cache-Control": "private, no-store" },
       })
     }
-    return jsonResponse({ error: "drawing_empty" }, 422)
+    const code =
+      crop && hasDrawnElements(elements) ? "crop_empty" : "drawing_empty"
+    return jsonResponse({ error: code }, 422)
+  }
+
+  const headers: Record<string, string> = {
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Drawing-Id": drawing.id,
+    "X-Drawing-Name": encodeURIComponent(drawing.name),
+    "X-Drawing-Space": drawing.space,
+    "X-Drawing-Width": String(image.width),
+    "X-Drawing-Height": String(image.height),
+    "X-Drawing-Origin-X": String(image.sceneOriginX),
+    "X-Drawing-Origin-Y": String(image.sceneOriginY),
+    "X-Drawing-Scene-Width": String(image.sceneWidth),
+    "X-Drawing-Scene-Height": String(image.sceneHeight),
+  }
+  if (crop) {
+    headers["X-Drawing-Cropped"] = "1"
+  }
+  const encodedFrames = encodeFramesHeader(image.frames)
+  if (encodedFrames) {
+    headers["X-Drawing-Frames"] = encodedFrames
   }
 
   return new Response(new Uint8Array(image.data), {
     status: 200,
-    headers: {
-      "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-      "X-Drawing-Id": drawing.id,
-      "X-Drawing-Name": encodeURIComponent(drawing.name),
-      "X-Drawing-Space": drawing.space,
-      "X-Drawing-Width": String(image.width),
-      "X-Drawing-Height": String(image.height),
-    },
+    headers,
   })
 }
