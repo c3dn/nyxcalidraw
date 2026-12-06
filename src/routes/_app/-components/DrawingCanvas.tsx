@@ -28,7 +28,7 @@ import { MenuReconnecting } from "@/components/menu-reconnecting"
 import { PresenceAvatars } from "@/components/presence-avatars"
 import { ReconnectingIndicator } from "@/components/reconnecting-indicator"
 import { Button } from "@/components/ui/button"
-import { useSidebar } from "@/components/ui/sidebar"
+import { useOptionalSidebar } from "@/components/ui/sidebar"
 import { currentUserQueryOptions } from "@/features/account/queries"
 import { useRefreshLiveOnRoster } from "@/features/collab/queries"
 import {
@@ -54,6 +54,7 @@ import {
   useDrawingScene,
   useReloadSceneAfterRoom,
   useSaveScenePayload,
+  useSyncExternalScene,
 } from "@/features/drawings/scene"
 import { useDrawingViewport } from "@/features/drawings/use-drawing-viewport"
 import { useTeamLibrary } from "@/features/library/use-team-library"
@@ -69,7 +70,7 @@ import { getLocale } from "@/paraglide/runtime"
 import { CommentsButton } from "./comments/CommentsButton"
 import { CommentsLayer } from "./comments/CommentsLayer"
 import { DrawingEditCard } from "./DrawingEditCard"
-import { useMoveToTeamDialog } from "./MoveToTeamDialog"
+import { useOptionalMoveToTeamDialog } from "./MoveToTeamDialog"
 import { SaveStatusPill } from "./SaveStatusPill"
 import { ShareDialog } from "./ShareDialog"
 import { TopLeftControls } from "./TopLeftControls"
@@ -93,6 +94,11 @@ const PRESENCE_MENU_ROW_CLASS = "@min-[77rem]/canvas:hidden!"
 // can't do.
 const READ_ONLY_CLASS = "[&_button.disable-view-mode]:hidden!"
 
+export type EmbedFlushResult = {
+  empty: boolean
+  name: string
+}
+
 type Props = {
   drawingId: string
   /**
@@ -102,16 +108,23 @@ type Props = {
    * when the flag flips, so it can be treated as fixed for a mount.
    */
   readOnly?: boolean
+  /** Chromeless embed mode (used by /embed/draw/$id inside the blog CMS). */
+  embedded?: boolean
   /** The Room ended for good; `trashedBy` names the member who trashed it. */
   onLinkDead?: (trashedBy: string | null) => void
+  /** Registers an async flush handler used by the blog embed before SVG export. */
+  onRegisterFlush?: (flush: () => Promise<EmbedFlushResult>) => () => void
 }
 
 export function DrawingCanvas({
   drawingId,
   readOnly = false,
+  embedded = false,
   onLinkDead,
+  onRegisterFlush,
 }: Props) {
-  const { toggleSidebar } = useSidebar()
+  const sidebar = useOptionalSidebar()
+  const toggleSidebar = sidebar?.toggleSidebar
   const canvasTheme = useCanvasTheme()
 
   const { drawing, initialData, isDataCorrupt } = useDrawingScene(drawingId)
@@ -266,6 +279,12 @@ export function DrawingCanvas({
   const [corruptAcknowledged, setCorruptAcknowledged] = useState(false)
   const autoSavePaused = isDataCorrupt && !corruptAcknowledged
 
+  useSyncExternalScene(
+    drawingId,
+    !readOnly && !isLive && !autoSavePaused && !reloadingScene,
+    excalidrawAPI,
+  )
+
   useEffect(() => {
     // Read-only view: nothing can save, so the "auto-save is paused" toast
     // and its "Edit anyway" escape hatch would only mislead.
@@ -408,14 +427,42 @@ export function DrawingCanvas({
 
   // Any move to Team or Duplicate flushes this canvas first, whichever menu
   // started it: the solo save, and the live Room's image uploads.
-  const { requestMoveToTeam, registerFlush } = useMoveToTeamDialog()
+  const moveToTeam = useOptionalMoveToTeamDialog()
+  const requestMoveToTeam = moveToTeam?.requestMoveToTeam ?? null
+  const registerFlush = moveToTeam?.registerFlush
   const flushRoomUploads = room.flushUploads
   useEffect(() => {
-    if (readOnly) return
+    if (readOnly || !registerFlush) return
     return registerFlush(async () => {
       await Promise.all([flushToServer(), flushRoomUploads()])
     })
   }, [readOnly, registerFlush, flushToServer, flushRoomUploads])
+
+  useEffect(() => {
+    if (!onRegisterFlush || readOnly) return
+    return onRegisterFlush(async () => {
+      await Promise.all([flushToServer(), flushRoomUploads()])
+      if (isLive) {
+        // Give the live Room socket frame a short beat to land in server memory.
+        await new Promise((resolve) => setTimeout(resolve, 150))
+      }
+      const liveElements = (excalidrawAPI?.getSceneElements() ?? []).filter(
+        (element) => !element.isDeleted,
+      )
+      return {
+        empty: liveElements.length === 0,
+        name: drawing?.name ?? "",
+      }
+    })
+  }, [
+    onRegisterFlush,
+    readOnly,
+    flushToServer,
+    flushRoomUploads,
+    isLive,
+    excalidrawAPI,
+    drawing?.name,
+  ])
 
   const roomChange = room.onChange
   const deviceChange = device.onChange
@@ -501,7 +548,7 @@ export function DrawingCanvas({
             key={drawing.name}
             initialName={drawing.name}
             readOnly={readOnly}
-            onToggleSidebar={toggleSidebar}
+            onToggleSidebar={embedded ? undefined : toggleSidebar}
             onSubmit={handleNameSubmit}
           />
         )}
@@ -550,12 +597,14 @@ export function DrawingCanvas({
             className={PRESENCE_MENU_ROW_CLASS}
           />
           <MenuParticipants room={room} className={PRESENCE_MENU_ROW_CLASS} />
-          <MainMenu.Item
-            icon={<PanelLeftIcon className="h-4 w-4" />}
-            onSelect={toggleSidebar}
-          >
-            {m.drawing_menu_drawings()}
-          </MainMenu.Item>
+          {!embedded && toggleSidebar && (
+            <MainMenu.Item
+              icon={<PanelLeftIcon className="h-4 w-4" />}
+              onSelect={toggleSidebar}
+            >
+              {m.drawing_menu_drawings()}
+            </MainMenu.Item>
+          )}
           {!readOnly && (
             <MainMenu.Item
               className={SHARE_MENU_ITEM_CLASS}

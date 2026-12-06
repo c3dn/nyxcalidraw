@@ -7,11 +7,16 @@ export const LIBRARY_CHANGED = "library"
 export const EDITS_CHANGED = "edits"
 /** A drawing's comment threads changed. Open drawings refetch theirs. */
 export const COMMENTS_CHANGED = "comments"
+/** A drawing's stored scene changed server-side (e.g. direct MCP edit). */
+export const SCENES_CHANGED = "scenes"
+/** Window CustomEvent name fired when `SCENES_CHANGED` arrives on the socket. */
+export const SCENES_CHANGED_EVENT = "nyxcalidraw:scenes-changed"
 export type ListUpdate =
   | typeof LISTS_CHANGED
   | typeof LIBRARY_CHANGED
   | typeof EDITS_CHANGED
   | typeof COMMENTS_CHANGED
+  | typeof SCENES_CHANGED
 export const PING = "ping"
 export const PONG = "pong"
 

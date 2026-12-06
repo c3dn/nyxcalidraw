@@ -9,7 +9,7 @@ type Props = {
   initialName: string
   /** Trashed drawings (spec §5.11): the name is shown but not editable. */
   readOnly?: boolean
-  onToggleSidebar: () => void
+  onToggleSidebar?: () => void
   onSubmit: (value: string) => void
 }
 
@@ -21,15 +21,17 @@ export function TopLeftControls({
 }: Props) {
   return (
     <div className="pointer-events-auto flex flex-nowrap items-center gap-2.5">
-      <button
-        type="button"
-        onClick={onToggleSidebar}
-        className="dropdown-menu-button [--button-bg:var(--color-surface-low)] [--button-width:var(--lg-button-size)] [--button-height:var(--lg-button-size)] ring-1 ring-(--color-surface-lowest) active:ring-(--color-brand-active)"
-        aria-label={m.sidebar_toggle()}
-        title={m.sidebar_toggle()}
-      >
-        <PanelLeftIcon className="h-(--lg-icon-size) w-(--lg-icon-size) shrink-0" />
-      </button>
+      {onToggleSidebar && (
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          className="dropdown-menu-button [--button-bg:var(--color-surface-low)] [--button-width:var(--lg-button-size)] [--button-height:var(--lg-button-size)] ring-1 ring-(--color-surface-lowest) active:ring-(--color-brand-active)"
+          aria-label={m.sidebar_toggle()}
+          title={m.sidebar_toggle()}
+        >
+          <PanelLeftIcon className="h-(--lg-icon-size) w-(--lg-icon-size) shrink-0" />
+        </button>
+      )}
       {readOnly ? (
         <span
           className="hidden max-w-45 truncate text-[0.95rem] font-semibold text-(--text-primary-color) @min-[67rem]/canvas:block"

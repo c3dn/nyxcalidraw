@@ -1,9 +1,14 @@
-import { expect, test, vi } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import {
+  embedFramePolicy,
   MAX_SERVER_FN_BODY_BYTES,
   noStoreByDefault,
   serverFnBodyLimit,
 } from "./start"
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 const limit = (
   init: RequestInit & { length?: number },
@@ -80,4 +85,37 @@ test("a route's own Cache-Control is kept", async () => {
   expect(await cacheControlAfter(image)).toBe(
     "private, max-age=31536000, immutable",
   )
+})
+
+test("embed routes fail closed when BLOG_EMBED_ORIGINS is unset", async () => {
+  vi.stubEnv("BLOG_EMBED_ORIGINS", "")
+  const result = await embedFramePolicy.options.server?.({
+    request: new Request("http://app.test/embed/draw/123"),
+    handlerType: "router",
+    pathname: "/embed/draw/123",
+    context: undefined,
+    next: (async () => ({ response: new Response("<html>") })) as never,
+  })
+  const headers = (result as { response: Response }).response.headers
+  expect(headers.get("content-security-policy")).toBe("frame-ancestors 'self'")
+  expect(headers.get("x-frame-options")).toBe("SAMEORIGIN")
+})
+
+test("embed routes allow configured BLOG_EMBED_ORIGINS via frame-ancestors", async () => {
+  vi.stubEnv(
+    "BLOG_EMBED_ORIGINS",
+    "https://nyxta.dev/cms, http://localhost:5173",
+  )
+  const result = await embedFramePolicy.options.server?.({
+    request: new Request("http://app.test/embed/draw/123"),
+    handlerType: "router",
+    pathname: "/embed/draw/123",
+    context: undefined,
+    next: (async () => ({ response: new Response("<html>") })) as never,
+  })
+  const headers = (result as { response: Response }).response.headers
+  expect(headers.get("content-security-policy")).toBe(
+    "frame-ancestors 'self' https://nyxta.dev http://localhost:5173",
+  )
+  expect(headers.get("x-frame-options")).toBeNull()
 })

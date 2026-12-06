@@ -8,7 +8,7 @@ import {
 export const Route = createFileRoute("/.well-known/oauth-protected-resource/")({
   server: {
     handlers: {
-      GET: ({ request }) => protectedResourceMetadata(request),
+      GET: ({ request }) => protectedResourceMetadata(request, "/mcp"),
       OPTIONS: preflight,
     },
   },

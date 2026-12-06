@@ -20,8 +20,10 @@ import {
 } from "./elements"
 import { type Box, type Point, union } from "./layout"
 import {
+  type Cluster,
   color,
   coordinate,
+  type Direction,
   type ElementSkeleton,
   ref,
   SceneInputError,
@@ -58,6 +60,8 @@ export type ElementChange = z.infer<typeof elementChange>
 
 export type EditInput = {
   add: ElementSkeleton[]
+  clusters?: Cluster[]
+  direction?: Direction
   change: ElementChange[]
   remove: string[]
 }
@@ -488,7 +492,11 @@ export function planEdit(
   let built: SceneElement[] = []
   try {
     built = buildScene(
-      { elements: input.add, clusters: [], direction: "TB" },
+      {
+        elements: input.add,
+        clusters: input.clusters ?? [],
+        direction: input.direction ?? "TB",
+      },
       { targets, bounds },
     ).map((element) => ({ ...element, index: null }))
   } catch (error) {

@@ -473,3 +473,61 @@ export function withIndices<T extends object>(
     return { ...element, index: `c${digit(2)}${digit(1)}${digit(0)}` }
   })
 }
+
+/**
+ * Next fractional-indexing integer key strictly greater than `key`, matching
+ * Excalidraw's `fractional-indexing` scheme (`a0`..`az`, `b00`..`bzz`, ...).
+ */
+export function nextFractionalIndex(key: string | null | undefined): string {
+  if (!key) return "a0"
+  const head = key[0]
+  if (head < "a") return "a0"
+  if (head > "z") return `${key}V`
+  const length = head.charCodeAt(0) - "a".charCodeAt(0) + 1
+  const raw = key.slice(1, 1 + length)
+  const digits = [...raw].map((char) => BASE_62.indexOf(char))
+  if (digits.length < length || digits.some((d) => d < 0)) {
+    if (head === "z") return `${key}V`
+    return String.fromCharCode(head.charCodeAt(0) + 1) + "0".repeat(length + 1)
+  }
+  let carry = 1
+  for (let i = digits.length - 1; i >= 0 && carry > 0; i--) {
+    const sum = digits[i] + carry
+    if (sum < 62) {
+      digits[i] = sum
+      carry = 0
+    } else {
+      digits[i] = 0
+    }
+  }
+  if (carry > 0) {
+    if (head === "z") return `${key}V`
+    return String.fromCharCode(head.charCodeAt(0) + 1) + "0".repeat(length + 1)
+  }
+  return head + digits.map((d) => BASE_62[d]).join("")
+}
+
+/**
+ * Assigns valid fractional indices after `existing` to any element in `edited`
+ * that lacks an `index`, preserving existing indices on updated elements.
+ */
+export function appendIndices<T extends { index?: string | null }>(
+  existing: readonly { index?: string | null }[],
+  edited: readonly T[],
+): T[] {
+  let highest: string | null = null
+  for (const list of [existing, edited]) {
+    for (const element of list) {
+      const idx = element.index
+      if (typeof idx === "string" && idx.length > 0) {
+        if (highest === null || idx > highest) highest = idx
+      }
+    }
+  }
+  return edited.map((element) => {
+    if (typeof element.index === "string" && element.index.length > 0)
+      return element
+    highest = nextFractionalIndex(highest)
+    return { ...element, index: highest }
+  })
+}

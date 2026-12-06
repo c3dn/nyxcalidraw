@@ -16,6 +16,8 @@ import {
   listUpdatesUrl,
   PING,
   PONG,
+  SCENES_CHANGED,
+  SCENES_CHANGED_EVENT,
   SIGNED_OUT_CLOSE_CODE,
 } from "./protocol"
 
@@ -94,6 +96,8 @@ export function useListUpdates() {
         else if (event.data === LIBRARY_CHANGED) refetchLibrary()
         else if (event.data === EDITS_CHANGED) refetchEdits()
         else if (event.data === COMMENTS_CHANGED) refetchComments()
+        else if (event.data === SCENES_CHANGED)
+          window.dispatchEvent(new Event(SCENES_CHANGED_EVENT))
       })
 
       current.addEventListener("close", (event) => {

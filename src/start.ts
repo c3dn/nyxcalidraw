@@ -39,9 +39,54 @@ export const noStoreByDefault = createMiddleware().server(async ({ next }) => {
   return result
 })
 
+/**
+ * Parses comma-separated BLOG_EMBED_ORIGINS into normalized http(s) origins.
+ * Kept independent of `@/env` so this module stays side-effect-free on import.
+ */
+export function parseEmbedOrigins(raw: string | undefined): string[] {
+  if (!raw) return []
+  const origins: string[] = []
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    try {
+      const parsed = new URL(trimmed)
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        origins.push(parsed.origin)
+      }
+    } catch {
+      // Ignore invalid entries; env.ts validates at boot.
+    }
+  }
+  return origins
+}
+
+/**
+ * Guards `/embed/*` routes with `Content-Security-Policy: frame-ancestors`.
+ * Fails closed (`'self'`) when BLOG_EMBED_ORIGINS is unset.
+ */
+export const embedFramePolicy = createMiddleware().server(
+  async ({ pathname, next }) => {
+    const result = await next()
+    if (pathname === "/embed" || pathname.startsWith("/embed/")) {
+      const allowed = parseEmbedOrigins(process.env.BLOG_EMBED_ORIGINS)
+      const ancestors = ["'self'", ...allowed].join(" ")
+      result.response.headers.set(
+        "content-security-policy",
+        `frame-ancestors ${ancestors}`,
+      )
+      if (allowed.length === 0) {
+        result.response.headers.set("x-frame-options", "SAMEORIGIN")
+      }
+    }
+    return result
+  },
+)
+
 export const startInstance = createStart(() => ({
   requestMiddleware: [
     noStoreByDefault,
+    embedFramePolicy,
     serverFnBodyLimit,
     // Start's default, which a start instance replaces.
     createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" }),

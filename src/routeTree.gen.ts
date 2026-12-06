@@ -14,6 +14,7 @@ import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SetupRouteImport } from './routes/setup'
@@ -23,10 +24,12 @@ import { Route as AppSettingsRouteRouteImport } from './routes/_app/settings/rou
 import { Route as AppTrashRouteImport } from './routes/_app/trash'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
+import { Route as EmbedAuthCompleteRouteImport } from './routes/embed/auth-complete'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
 import { Route as PreviewLoginRouteImport } from './routes/preview/login'
 import { Route as ShareTokenRouteImport } from './routes/share/$token'
 import { Route as DotwellKnownOauthProtectedResourceIndexRouteImport } from './routes/[.]well-known/oauth-protected-resource/index'
+import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known/oauth-protected-resource/mcp'
 import { Route as AppDrawIndexRouteImport } from './routes/_app/draw/index'
 import { Route as AppDrawIdRouteImport } from './routes/_app/draw/$id'
 import { Route as AppFolderIdRouteImport } from './routes/_app/folder.$id'
@@ -40,9 +43,12 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiInternalSyncUserRouteImport } from './routes/api/internal/sync-user'
 import { Route as ApiOauthRegisterRouteImport } from './routes/api/oauth/register'
 import { Route as ApiOauthTokenRouteImport } from './routes/api/oauth/token'
+import { Route as EmbedDrawIdRouteImport } from './routes/embed/draw.$id'
 import { Route as DotwellKnownOauthProtectedResourceApiMcpRouteImport } from './routes/[.]well-known/oauth-protected-resource/api.mcp'
+import { Route as ApiInternalBlogDrawingsRouteImport } from './routes/api/internal/blog/drawings'
 import { Route as ApiDrawingsIdFilesFileIdRouteImport } from './routes/api/drawings/$id/files/$fileId'
 import { Route as ApiRoomsTokenFilesFileIdRouteImport } from './routes/api/rooms/$token/files/$fileId'
+import { Route as ApiInternalBlogDrawingsIdExportRouteImport } from './routes/api/internal/blog/drawings.$id.export'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -66,6 +72,11 @@ const InviteRoute = InviteRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OfflineRoute = OfflineRouteImport.update({
@@ -114,6 +125,11 @@ const ApiMcpRoute = ApiMcpRouteImport.update({
   path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmbedAuthCompleteRoute = EmbedAuthCompleteRouteImport.update({
+  id: '/embed/auth-complete',
+  path: '/embed/auth-complete',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
   path: '/oauth/authorize',
@@ -133,6 +149,12 @@ const DotwellKnownOauthProtectedResourceIndexRoute =
   DotwellKnownOauthProtectedResourceIndexRouteImport.update({
     id: '/.well-known/oauth-protected-resource/',
     path: '/.well-known/oauth-protected-resource/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownOauthProtectedResourceMcpRoute =
+  DotwellKnownOauthProtectedResourceMcpRouteImport.update({
+    id: '/.well-known/oauth-protected-resource/mcp',
+    path: '/.well-known/oauth-protected-resource/mcp',
     getParentRoute: () => rootRouteImport,
   } as any)
 const AppDrawIndexRoute = AppDrawIndexRouteImport.update({
@@ -200,12 +222,22 @@ const ApiOauthTokenRoute = ApiOauthTokenRouteImport.update({
   path: '/api/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmbedDrawIdRoute = EmbedDrawIdRouteImport.update({
+  id: '/embed/draw/$id',
+  path: '/embed/draw/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotwellKnownOauthProtectedResourceApiMcpRoute =
   DotwellKnownOauthProtectedResourceApiMcpRouteImport.update({
     id: '/.well-known/oauth-protected-resource/api/mcp',
     path: '/.well-known/oauth-protected-resource/api/mcp',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiInternalBlogDrawingsRoute = ApiInternalBlogDrawingsRouteImport.update({
+  id: '/api/internal/blog/drawings',
+  path: '/api/internal/blog/drawings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDrawingsIdFilesFileIdRoute =
   ApiDrawingsIdFilesFileIdRouteImport.update({
     id: '/api/drawings/$id/files/$fileId',
@@ -218,12 +250,19 @@ const ApiRoomsTokenFilesFileIdRoute =
     path: '/api/rooms/$token/files/$fileId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiInternalBlogDrawingsIdExportRoute =
+  ApiInternalBlogDrawingsIdExportRouteImport.update({
+    id: '/$id/export',
+    path: '/$id/export',
+    getParentRoute: () => ApiInternalBlogDrawingsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/offline': typeof OfflineRoute
   '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
@@ -233,9 +272,11 @@ export interface FileRoutesByFullPath {
   '/trash': typeof AppTrashRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/embed/auth-complete': typeof EmbedAuthCompleteRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/preview/login': typeof PreviewLoginRoute
   '/share/$token': typeof ShareTokenRoute
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/draw/$id': typeof AppDrawIdRoute
   '/folder/$id': typeof AppFolderIdRoute
   '/settings/import': typeof AppSettingsImportRoute
@@ -247,18 +288,22 @@ export interface FileRoutesByFullPath {
   '/api/internal/sync-user': typeof ApiInternalSyncUserRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/embed/draw/$id': typeof EmbedDrawIdRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/draw/': typeof AppDrawIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
+  '/api/internal/blog/drawings': typeof ApiInternalBlogDrawingsRouteWithChildren
   '/api/drawings/$id/files/$fileId': typeof ApiDrawingsIdFilesFileIdRoute
   '/api/rooms/$token/files/$fileId': typeof ApiRoomsTokenFilesFileIdRoute
+  '/api/internal/blog/drawings/$id/export': typeof ApiInternalBlogDrawingsIdExportRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/offline': typeof OfflineRoute
   '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
@@ -267,9 +312,11 @@ export interface FileRoutesByTo {
   '/trash': typeof AppTrashRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/embed/auth-complete': typeof EmbedAuthCompleteRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/preview/login': typeof PreviewLoginRoute
   '/share/$token': typeof ShareTokenRoute
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/draw/$id': typeof AppDrawIdRoute
   '/folder/$id': typeof AppFolderIdRoute
   '/settings/import': typeof AppSettingsImportRoute
@@ -281,12 +328,15 @@ export interface FileRoutesByTo {
   '/api/internal/sync-user': typeof ApiInternalSyncUserRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/embed/draw/$id': typeof EmbedDrawIdRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/draw': typeof AppDrawIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
+  '/api/internal/blog/drawings': typeof ApiInternalBlogDrawingsRouteWithChildren
   '/api/drawings/$id/files/$fileId': typeof ApiDrawingsIdFilesFileIdRoute
   '/api/rooms/$token/files/$fileId': typeof ApiRoomsTokenFilesFileIdRoute
+  '/api/internal/blog/drawings/$id/export': typeof ApiInternalBlogDrawingsIdExportRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -295,6 +345,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/offline': typeof OfflineRoute
   '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
@@ -304,9 +355,11 @@ export interface FileRoutesById {
   '/_app/trash': typeof AppTrashRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
+  '/embed/auth-complete': typeof EmbedAuthCompleteRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/preview/login': typeof PreviewLoginRoute
   '/share/$token': typeof ShareTokenRoute
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/_app/draw/$id': typeof AppDrawIdRoute
   '/_app/folder/$id': typeof AppFolderIdRoute
   '/_app/settings/import': typeof AppSettingsImportRoute
@@ -318,12 +371,15 @@ export interface FileRoutesById {
   '/api/internal/sync-user': typeof ApiInternalSyncUserRoute
   '/api/oauth/register': typeof ApiOauthRegisterRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
+  '/embed/draw/$id': typeof EmbedDrawIdRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/_app/draw/': typeof AppDrawIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/.well-known/oauth-protected-resource/api/mcp': typeof DotwellKnownOauthProtectedResourceApiMcpRoute
+  '/api/internal/blog/drawings': typeof ApiInternalBlogDrawingsRouteWithChildren
   '/api/drawings/$id/files/$fileId': typeof ApiDrawingsIdFilesFileIdRoute
   '/api/rooms/$token/files/$fileId': typeof ApiRoomsTokenFilesFileIdRoute
+  '/api/internal/blog/drawings/$id/export': typeof ApiInternalBlogDrawingsIdExportRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -332,6 +388,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/invite'
     | '/login'
+    | '/mcp'
     | '/offline'
     | '/reset-password'
     | '/setup'
@@ -341,9 +398,11 @@ export interface FileRouteTypes {
     | '/trash'
     | '/api/health'
     | '/api/mcp'
+    | '/embed/auth-complete'
     | '/oauth/authorize'
     | '/preview/login'
     | '/share/$token'
+    | '/.well-known/oauth-protected-resource/mcp'
     | '/draw/$id'
     | '/folder/$id'
     | '/settings/import'
@@ -355,18 +414,22 @@ export interface FileRouteTypes {
     | '/api/internal/sync-user'
     | '/api/oauth/register'
     | '/api/oauth/token'
+    | '/embed/draw/$id'
     | '/.well-known/oauth-protected-resource/'
     | '/draw/'
     | '/settings/'
     | '/.well-known/oauth-protected-resource/api/mcp'
+    | '/api/internal/blog/drawings'
     | '/api/drawings/$id/files/$fileId'
     | '/api/rooms/$token/files/$fileId'
+    | '/api/internal/blog/drawings/$id/export'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
     | '/invite'
     | '/login'
+    | '/mcp'
     | '/offline'
     | '/reset-password'
     | '/setup'
@@ -375,9 +438,11 @@ export interface FileRouteTypes {
     | '/trash'
     | '/api/health'
     | '/api/mcp'
+    | '/embed/auth-complete'
     | '/oauth/authorize'
     | '/preview/login'
     | '/share/$token'
+    | '/.well-known/oauth-protected-resource/mcp'
     | '/draw/$id'
     | '/folder/$id'
     | '/settings/import'
@@ -389,12 +454,15 @@ export interface FileRouteTypes {
     | '/api/internal/sync-user'
     | '/api/oauth/register'
     | '/api/oauth/token'
+    | '/embed/draw/$id'
     | '/.well-known/oauth-protected-resource'
     | '/draw'
     | '/settings'
     | '/.well-known/oauth-protected-resource/api/mcp'
+    | '/api/internal/blog/drawings'
     | '/api/drawings/$id/files/$fileId'
     | '/api/rooms/$token/files/$fileId'
+    | '/api/internal/blog/drawings/$id/export'
   id:
     | '__root__'
     | '/'
@@ -402,6 +470,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/invite'
     | '/login'
+    | '/mcp'
     | '/offline'
     | '/reset-password'
     | '/setup'
@@ -411,9 +480,11 @@ export interface FileRouteTypes {
     | '/_app/trash'
     | '/api/health'
     | '/api/mcp'
+    | '/embed/auth-complete'
     | '/oauth/authorize'
     | '/preview/login'
     | '/share/$token'
+    | '/.well-known/oauth-protected-resource/mcp'
     | '/_app/draw/$id'
     | '/_app/folder/$id'
     | '/_app/settings/import'
@@ -425,12 +496,15 @@ export interface FileRouteTypes {
     | '/api/internal/sync-user'
     | '/api/oauth/register'
     | '/api/oauth/token'
+    | '/embed/draw/$id'
     | '/.well-known/oauth-protected-resource/'
     | '/_app/draw/'
     | '/_app/settings/'
     | '/.well-known/oauth-protected-resource/api/mcp'
+    | '/api/internal/blog/drawings'
     | '/api/drawings/$id/files/$fileId'
     | '/api/rooms/$token/files/$fileId'
+    | '/api/internal/blog/drawings/$id/export'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -439,21 +513,26 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
+  McpRoute: typeof McpRoute
   OfflineRoute: typeof OfflineRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SetupRoute: typeof SetupRoute
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiMcpRoute: typeof ApiMcpRoute
+  EmbedAuthCompleteRoute: typeof EmbedAuthCompleteRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   PreviewLoginRoute: typeof PreviewLoginRoute
   ShareTokenRoute: typeof ShareTokenRoute
+  DotwellKnownOauthProtectedResourceMcpRoute: typeof DotwellKnownOauthProtectedResourceMcpRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiInternalSyncUserRoute: typeof ApiInternalSyncUserRoute
   ApiOauthRegisterRoute: typeof ApiOauthRegisterRoute
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
+  EmbedDrawIdRoute: typeof EmbedDrawIdRoute
   DotwellKnownOauthProtectedResourceIndexRoute: typeof DotwellKnownOauthProtectedResourceIndexRoute
   DotwellKnownOauthProtectedResourceApiMcpRoute: typeof DotwellKnownOauthProtectedResourceApiMcpRoute
+  ApiInternalBlogDrawingsRoute: typeof ApiInternalBlogDrawingsRouteWithChildren
   ApiDrawingsIdFilesFileIdRoute: typeof ApiDrawingsIdFilesFileIdRoute
   ApiRoomsTokenFilesFileIdRoute: typeof ApiRoomsTokenFilesFileIdRoute
 }
@@ -493,6 +572,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/offline': {
@@ -558,6 +644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/embed/auth-complete': {
+      id: '/embed/auth-complete'
+      path: '/embed/auth-complete'
+      fullPath: '/embed/auth-complete'
+      preLoaderRoute: typeof EmbedAuthCompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/authorize': {
       id: '/oauth/authorize'
       path: '/oauth/authorize'
@@ -584,6 +677,13 @@ declare module '@tanstack/react-router' {
       path: '/.well-known/oauth-protected-resource'
       fullPath: '/.well-known/oauth-protected-resource/'
       preLoaderRoute: typeof DotwellKnownOauthProtectedResourceIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource/mcp': {
+      id: '/.well-known/oauth-protected-resource/mcp'
+      path: '/.well-known/oauth-protected-resource/mcp'
+      fullPath: '/.well-known/oauth-protected-resource/mcp'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/draw/': {
@@ -677,11 +777,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/embed/draw/$id': {
+      id: '/embed/draw/$id'
+      path: '/embed/draw/$id'
+      fullPath: '/embed/draw/$id'
+      preLoaderRoute: typeof EmbedDrawIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.well-known/oauth-protected-resource/api/mcp': {
       id: '/.well-known/oauth-protected-resource/api/mcp'
       path: '/.well-known/oauth-protected-resource/api/mcp'
       fullPath: '/.well-known/oauth-protected-resource/api/mcp'
       preLoaderRoute: typeof DotwellKnownOauthProtectedResourceApiMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/blog/drawings': {
+      id: '/api/internal/blog/drawings'
+      path: '/api/internal/blog/drawings'
+      fullPath: '/api/internal/blog/drawings'
+      preLoaderRoute: typeof ApiInternalBlogDrawingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/drawings/$id/files/$fileId': {
@@ -697,6 +811,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/rooms/$token/files/$fileId'
       preLoaderRoute: typeof ApiRoomsTokenFilesFileIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/internal/blog/drawings/$id/export': {
+      id: '/api/internal/blog/drawings/$id/export'
+      path: '/$id/export'
+      fullPath: '/api/internal/blog/drawings/$id/export'
+      preLoaderRoute: typeof ApiInternalBlogDrawingsIdExportRouteImport
+      parentRoute: typeof ApiInternalBlogDrawingsRoute
     }
   }
 }
@@ -744,12 +865,27 @@ const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
   AppRouteRouteChildren,
 )
 
+interface ApiInternalBlogDrawingsRouteChildren {
+  ApiInternalBlogDrawingsIdExportRoute: typeof ApiInternalBlogDrawingsIdExportRoute
+}
+
+const ApiInternalBlogDrawingsRouteChildren: ApiInternalBlogDrawingsRouteChildren =
+  {
+    ApiInternalBlogDrawingsIdExportRoute: ApiInternalBlogDrawingsIdExportRoute,
+  }
+
+const ApiInternalBlogDrawingsRouteWithChildren =
+  ApiInternalBlogDrawingsRoute._addFileChildren(
+    ApiInternalBlogDrawingsRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   AdminRoute: AdminRoute,
   InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
+  McpRoute: McpRoute,
   OfflineRoute: OfflineRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SetupRoute: SetupRoute,
@@ -757,17 +893,22 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownOauthAuthorizationServerRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiMcpRoute: ApiMcpRoute,
+  EmbedAuthCompleteRoute: EmbedAuthCompleteRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   PreviewLoginRoute: PreviewLoginRoute,
   ShareTokenRoute: ShareTokenRoute,
+  DotwellKnownOauthProtectedResourceMcpRoute:
+    DotwellKnownOauthProtectedResourceMcpRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiInternalSyncUserRoute: ApiInternalSyncUserRoute,
   ApiOauthRegisterRoute: ApiOauthRegisterRoute,
   ApiOauthTokenRoute: ApiOauthTokenRoute,
+  EmbedDrawIdRoute: EmbedDrawIdRoute,
   DotwellKnownOauthProtectedResourceIndexRoute:
     DotwellKnownOauthProtectedResourceIndexRoute,
   DotwellKnownOauthProtectedResourceApiMcpRoute:
     DotwellKnownOauthProtectedResourceApiMcpRoute,
+  ApiInternalBlogDrawingsRoute: ApiInternalBlogDrawingsRouteWithChildren,
   ApiDrawingsIdFilesFileIdRoute: ApiDrawingsIdFilesFileIdRoute,
   ApiRoomsTokenFilesFileIdRoute: ApiRoomsTokenFilesFileIdRoute,
 }

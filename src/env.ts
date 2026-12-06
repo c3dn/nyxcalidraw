@@ -73,6 +73,15 @@ export const env = createEnv({
     OIDC_ONLY: flag(),
     // Shared bearer token for live role/revocation sync from Nyxta projekt-dienst.
     NYXTA_SYNC_SECRET: z.string().min(32).optional(),
+    // Shared bearer token for internal blog CMS integration (/api/internal/blog/*).
+    NYXTA_BLOG_SECRET: z.string().min(32).optional(),
+    // Comma-separated origins allowed to frame /embed/draw/* and exchange
+    // postMessage flush commands (e.g. "https://nyxta.dev,http://localhost:5173").
+    BLOG_EMBED_ORIGINS: list().pipe(
+      z.array(
+        z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),
+      ),
+    ),
     // Email domains whose people get an account on their first SSO sign-in.
     SSO_ALLOWED_DOMAINS: list().transform((domains) =>
       domains.map((domain) => domain.toLowerCase()),

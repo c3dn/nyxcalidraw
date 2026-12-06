@@ -20,7 +20,7 @@ import {
 } from "./protocol"
 import { reconcileElements } from "./reconcile"
 import type { StoredScene } from "./scene-store"
-import { isSyncableElement } from "./scene-sync"
+import { isSyncableElement, splitSceneFrames } from "./scene-sync"
 
 /** The slice of a crossws `Peer` the room logic uses. */
 export interface RoomPeer {
@@ -748,6 +748,73 @@ export async function roomElements(
   if (!room) return null
   await room.loaded
   return registry.rooms.get(roomId) === room ? room.elements : null
+}
+
+/**
+ * Merges a server-originated edit (e.g. a direct MCP edit) into a live Room,
+ * broadcasts winning elements to every seated participant, and flushes to
+ * storage before returning.
+ */
+export async function applyServerElements(
+  registry: RoomRegistry,
+  roomId: string,
+  incoming: SceneElement[],
+): Promise<"applied" | "no-room" | "over-cap"> {
+  const room = registry.rooms.get(roomId)
+  if (!room) return "no-room"
+  await room.loaded
+  if (registry.rooms.get(roomId) !== room) return "no-room"
+
+  const previous = room.elements
+  const previousById = new Map(previous.map((el) => [el.id, el]))
+  const merged = reconcileElements(previous, incoming, {})
+  let bytes = room.bytes
+  let changed = merged.length !== previous.length
+  for (const el of merged) {
+    const before = previousById.get(el.id)
+    if (before === el) continue
+    changed = true
+    bytes += bytesOf(el) - (before ? bytesOf(before) : 0)
+  }
+  const grows = merged.length > previous.length || bytes > room.bytes
+  if (
+    grows &&
+    (merged.length > MAX_ROOM_ELEMENTS || bytes > MAX_ROOM_SCENE_BYTES)
+  ) {
+    return "over-cap"
+  }
+  if (!changed) return "applied"
+
+  room.elements = merged
+  room.bytes = bytes
+
+  const authoritative = new Map(room.elements.map((el) => [el.id, el]))
+  const winners: SceneElement[] = []
+  const seen = new Set<string>()
+  for (const element of incoming) {
+    if (seen.has(element.id)) continue
+    seen.add(element.id)
+    const winner = authoritative.get(element.id) ?? element
+    winners.push(winner)
+  }
+  const now = registry.now()
+  const published = winners.filter((el) => isSyncableElement(el, now))
+  if (published.length > 0) {
+    const limit = room.bytes + MAX_SEAT_BUFFERED_BYTES
+    for (const frame of splitSceneFrames(published)) {
+      const message: ServerMessage = {
+        type: "SCENE_UPDATE",
+        payload: { elements: frame },
+      }
+      for (const seat of room.seats.values()) {
+        seat.peer.send(message)
+        if (seat.peer.bufferedAmount > limit) closeToRejoin(seat.peer)
+      }
+    }
+  }
+  markDirty(registry, room)
+  await flushRoom(registry, room)
+  return "applied"
 }
 
 /** Freeze, write, then hang up each seat with `hangUp`. */

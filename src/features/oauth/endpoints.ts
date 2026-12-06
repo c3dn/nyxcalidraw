@@ -13,6 +13,7 @@ import {
   exchangeCode,
   isAllowedRedirectUri,
   isOurResource,
+  type McpPath,
   mcpResource,
   refreshTokens,
   registerClient,
@@ -27,8 +28,10 @@ export const originOf = (request: Request) =>
     requestUrl: request.url,
   })
 
-export const protectedResourceMetadataUrl = (origin: string) =>
-  `${origin}/.well-known/oauth-protected-resource/api/mcp`
+export const protectedResourceMetadataUrl = (
+  origin: string,
+  path: McpPath = "/mcp",
+) => `${origin}/.well-known/oauth-protected-resource${path}`
 
 // Browser-based clients (the MCP Inspector) read these cross-origin. None
 // of them uses cookies.
@@ -37,6 +40,17 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, MCP-Protocol-Version",
+}
+
+// Streamable HTTP MCP endpoints (/mcp, /api/mcp) also accept DELETE and
+// expose WWW-Authenticate (for OAuth discovery) and Mcp-Session-Id.
+export const MCP_CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+  "Access-Control-Expose-Headers":
+    "WWW-Authenticate, Mcp-Session-Id, MCP-Protocol-Version",
 }
 
 const json = (body: unknown, status = 200) =>
@@ -51,11 +65,29 @@ const oauthError = (error: string, description: string, status = 400) =>
 export const preflight = () =>
   new Response(null, { status: 204, headers: CORS })
 
+export const mcpPreflight = () =>
+  new Response(null, { status: 204, headers: MCP_CORS })
+
+export function withMcpCors(response: Response): Response {
+  const headers = new Headers(response.headers)
+  for (const [key, value] of Object.entries(MCP_CORS)) {
+    headers.set(key, value)
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
 /** RFC 9728: where the MCP endpoint's tokens come from. */
-export function protectedResourceMetadata(request: Request) {
+export function protectedResourceMetadata(
+  request: Request,
+  path: McpPath = "/mcp",
+) {
   const origin = originOf(request)
   return json({
-    resource: mcpResource(origin),
+    resource: mcpResource(origin, path),
     authorization_servers: [origin],
     bearer_methods_supported: ["header"],
     resource_name: "Nyxcalidraw",

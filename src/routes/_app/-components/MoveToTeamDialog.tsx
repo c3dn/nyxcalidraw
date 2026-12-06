@@ -190,3 +190,7 @@ export function useMoveToTeamDialog() {
     )
   return ctx
 }
+
+export function useOptionalMoveToTeamDialog() {
+  return useContext(MoveToTeamContext)
+}

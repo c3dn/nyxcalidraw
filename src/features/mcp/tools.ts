@@ -1,10 +1,8 @@
-// The MCP server one member's AI client talks to: find, read, create, and
-// export drawings, propose changes to them, create folders, move drawings between
-// folders, move drawings and folders to the trash and back, and read and
-// write comments, under the same Space rule as that member's browser. A
-// proposed change waits for the member's Apply in their own tab, which writes
-// it like any edit (ADR 0003). Comments are not scene data, so they write
-// directly, marked with the client's name.
+// The MCP server one member's AI client talks to: find, read, create, edit,
+// rename, duplicate, move, export, trash/restore drawings and folders, and
+// read/write comments, under the same Space rule as that member's browser.
+// Edits apply directly by default (live in open Rooms and solo tabs), or can
+// be proposed for visual preview & Apply with apply: false.
 // Delete forever is left out: only a member empties the trash.
 
 import { McpServer } from "@modelcontextprotocol/server"
@@ -16,11 +14,13 @@ import { userDisplayName } from "@/features/account/display-name"
 import { MAX_DRAWING_IMAGE_BYTES } from "@/features/collab/room-files"
 import { endTrashedRooms, rooms } from "@/features/collab/room-registry"
 import {
+  applyServerElements,
   MAX_ROOM_ELEMENTS,
   MAX_ROOM_SCENE_BYTES,
+  moveRoomToTeam,
   roomElements,
 } from "@/features/collab/room-session"
-import { parseStoredScene } from "@/features/collab/scene-store"
+import { parseStoredScene, saveRoomScene } from "@/features/collab/scene-store"
 import {
   addReply,
   countOpenThreads,
@@ -31,6 +31,7 @@ import {
 import { withEdit } from "@/features/drawing-edits/apply"
 import { type DrawingEdit, drawingEdits } from "@/features/drawing-edits/store"
 import { insertDrawing } from "@/features/drawings/create"
+import { copyDrawing } from "@/features/drawings/duplicate"
 import { listDrawings } from "@/features/drawings/list"
 import { importDrawing } from "@/features/drawings/scene-import"
 import { matchDrawing, parseSceneElements } from "@/features/drawings/search"
@@ -42,8 +43,11 @@ import { listUpdates } from "@/features/list-updates/hub"
 import {
   COMMENTS_CHANGED,
   EDITS_CHANGED,
+  LISTS_CHANGED,
+  SCENES_CHANGED,
 } from "@/features/list-updates/protocol"
 import { accessibleTo, hasTeamAccess } from "@/features/spaces/access"
+import { moveToTeam } from "@/features/spaces/move-to-team"
 import { restoreDrawingUnit, restoreFolderUnit } from "@/features/trash/restore"
 import { purgeDeadline, TRASH_RETENTION_DAYS } from "@/features/trash/retention"
 import { trashDrawingUnit, trashFolderUnit } from "@/features/trash/trash"
@@ -59,7 +63,7 @@ import { MAX_SCENE_BYTES, toExcalidrawFile } from "./export/scene-file"
 import { listLibraryItems, planLibraryPlacements } from "./library"
 import { buildScene } from "./scene/build"
 import { elementChange, planEdit } from "./scene/edit"
-import { withIndices } from "./scene/elements"
+import { appendIndices, withIndices } from "./scene/elements"
 import { parseImportedScene } from "./scene/import"
 import { parseMermaid } from "./scene/mermaid"
 import {
@@ -127,9 +131,9 @@ export function createMcpServer(db: Db, member: Member, origin: string) {
     {
       // Bounds the work one create_drawing call can ask for.
       maxToolInputElements: 20_000,
-      instructions: `Nyxcalidraw is a self-hosted Excalidraw. You act as ${userDisplayName(member)}. Every drawing and folder lives in a Space: "private" (only this member sees it) or "team" (every member with Team access sees it). You can find, read, create, and export drawings (as images or .excalidraw files), import .excalidraw files as new drawings, create folders, move drawings between folders of one Space, move drawings and folders to the trash or back, and read, start, reply to, and resolve comment threads pinned to a drawing. Members can restore trashed items from Trash for ${TRASH_RETENTION_DAYS} days. You can't delete anything for good.
+      instructions: `Nyxcalidraw is a self-hosted Excalidraw. You act as ${userDisplayName(member)}. Every drawing and folder lives in a Space: "private" (only this member sees it) or "team" (every member with Team access sees it). You can find, read, create, edit, rename, duplicate, and export drawings (as images or .excalidraw files), import .excalidraw files as new drawings, create folders, move drawings between folders of one Space or from Private to Team, move drawings and folders to the trash or back, and read, start, reply to, and resolve comment threads pinned to a drawing. Members can restore trashed items from Trash for ${TRASH_RETENTION_DAYS} days. You can't delete anything for good.
 
-To change what is in an existing drawing, read it with read_drawing, then propose the change with edit_drawing. Nothing changes until the member clicks Apply on the drawing in Nyxcalidraw. Give them the drawing's link, and never say a change is done until a tool reports "applied".
+To change an existing drawing, read it with read_drawing, then call edit_drawing. By default (apply: true) edit_drawing writes immediately and syncs live to open tabs. Pass apply: false to create a preview proposal that waits for the member to click Apply in Nyxcalidraw (and never say a proposed change is done until a tool reports "applied").
 
 Comments you write show as written by this member via ${member.client}, and appear at once.`,
     },
@@ -411,7 +415,7 @@ Comments you write show as written by this member via ${member.client}, and appe
             : {
                 type: "resource" as const,
                 resource: {
-                  uri: `excaliself://export/${id}.svg`,
+                  uri: `nyxcalidraw://export/${id}.svg`,
                   mimeType: image.mimeType,
                   blob: data,
                 },
@@ -480,7 +484,7 @@ Images are left out by default: their elements stay, but show as missing images.
           {
             type: "resource" as const,
             resource: {
-              uri: `excaliself://export/${id}.excalidraw`,
+              uri: `nyxcalidraw://export/${id}.excalidraw`,
               mimeType: "application/vnd.excalidraw+json",
               blob: file.toString("base64"),
             },
@@ -704,11 +708,12 @@ Up to ${MAX_ROOM_ELEMENTS.toLocaleString("en")} elements and ${MAX_ROOM_SCENE_BY
   server.registerTool(
     "edit_drawing",
     {
-      title: "Propose a drawing edit",
-      description: `Proposes a change to an existing drawing. Nothing changes until the member clicks Apply on the drawing in Nyxcalidraw, where they see a preview; this tool then reports "applied", "discarded", or "stale". It waits up to ${EDIT_WAIT_MS / 1000} seconds for that, then returns "pending": tell the member to open the link, and call get_drawing_edit later.
+      title: "Edit drawing",
+      description: `Edits an existing drawing. By default (apply: true) the change writes immediately and syncs live to every open tab. Pass apply: false to create a review proposal instead, where nothing changes until the member clicks Apply on the drawing in Nyxcalidraw (waiting up to ${EDIT_WAIT_MS / 1000} seconds before returning "pending").
 
 Read the drawing with read_drawing first, and refer to its elements by the [id â€¦] it shows.
 - add: new elements, in create_drawing's format. Arrows may join existing shapes by element id ("from", "to"). Give new shapes x/y next to the shapes they relate to (read_drawing gives positions); without x/y they are laid out beside the drawing.
+- mermaid: optional Mermaid flowchart/graph appended beside the existing drawing (supports subgraphs and style lines, laid out in "direction").
 - libraryItems: place copies of Team library items. Get item ids and sizes with list_library_items; x/y position each copy's top-left corner. This accepts library item ids, not drawing ids.
 - change: by element id. Shapes take label, x/y (move), width/height, colors, and strokeStyle; text takes text, x/y, and strokeColor; arrows take label, strokeColor, and strokeStyle. Arrows bound to a moved shape follow it. To attach an arrow to other shapes, remove it and add a new one.
 - remove: element ids. A shape's label goes with it; arrows bound to it stay, unattached.`,
@@ -721,10 +726,28 @@ Read the drawing with read_drawing first, and refer to its elements by the [id â
           .trim()
           .min(1)
           .max(200)
+          .default("Update drawing")
           .describe(
-            'One line the member reads before Apply, e.g. "Add a CDN in front of the API".',
+            'Short description of the change, e.g. "Add a CDN in front of the API". Shown on the review card when apply is false.',
+          ),
+        apply: z
+          .boolean()
+          .default(true)
+          .describe(
+            "Apply the edit immediately (default true). Set false to create a review proposal in the member's browser tab instead.",
           ),
         add: z.array(elementSkeleton).max(MAX_ELEMENTS).default([]),
+        mermaid: z
+          .string()
+          .max(50_000)
+          .optional()
+          .describe("A Mermaid flowchart to append to the drawing."),
+        direction: z
+          .enum(directions)
+          .optional()
+          .describe(
+            'Auto-layout flow for added elements/Mermaid: "TB", "LR", "BT", "RL".',
+          ),
         libraryItems: libraryPlacements,
         change: z.array(elementChange).max(MAX_ELEMENTS).default([]),
         remove: z
@@ -735,18 +758,35 @@ Read the drawing with read_drawing first, and refer to its elements by the [id â
       }),
       annotations: {
         readOnlyHint: false,
-        // It writes nothing: only the member's Apply in Excaliself does.
         destructiveHint: false,
         idempotentHint: false,
       },
     },
-    async ({ id, summary, add, libraryItems, change, remove }) => {
+    async ({
+      id,
+      summary,
+      apply,
+      add,
+      mermaid,
+      direction,
+      libraryItems,
+      change,
+      remove,
+    }) => {
+      const flowchart: SceneGraph = mermaid
+        ? parseMermaid(mermaid)
+        : { elements: [], clusters: [], direction: "TB" }
+      const skeletons = [...flowchart.elements, ...add]
       if (
-        add.length + libraryItems.length + change.length + remove.length ===
+        skeletons.length +
+          flowchart.clusters.length +
+          libraryItems.length +
+          change.length +
+          remove.length ===
         0
       )
         throw new Error(
-          "Nothing to change: give add, libraryItems, change, or remove.",
+          "Nothing to change: give add, mermaid, libraryItems, change, or remove.",
         )
       const drawing = await findDrawing(id)
       // A live Room holds newer edits than the stored scene.
@@ -755,30 +795,67 @@ Read the drawing with read_drawing first, and refer to its elements by the [id â
       if (stored && !stored.readable)
         throw new Error("This drawing's data is damaged and can't be changed.")
       const current = live ?? stored?.elements ?? []
-      const plan = planEdit(current, { add, change, remove })
+      const plan = planEdit(current, {
+        add: skeletons,
+        clusters: flowchart.clusters,
+        direction: direction ?? flowchart.direction,
+        change,
+        remove,
+      })
       if (libraryItems.length > 0 && !(await hasTeamAccess(db, member.id))) {
         throw new Error("Team access required")
       }
-      const library = await planLibraryPlacements(db, libraryItems, add.length)
-      const elements = plan.elements.concat(library.elements)
-      // Copies grow the scene, and the Room refuses growth past its caps.
-      const merged = withEdit(current, elements)
+      const library = await planLibraryPlacements(
+        db,
+        libraryItems,
+        skeletons.length + flowchart.clusters.length,
+      )
+      const rawElements = plan.elements.concat(library.elements)
+      const changes = plan.changes.concat(library.changes)
+      const capMessage = `The drawing would be over ${MAX_ROOM_ELEMENTS.toLocaleString("en")} elements or ${MAX_ROOM_SCENE_BYTES / 1024 / 1024} MB.`
+
+      if (apply) {
+        const indexed = appendIndices(current, rawElements)
+        const merged = withEdit(current, indexed)
+        if (
+          merged.length > MAX_ROOM_ELEMENTS ||
+          Buffer.byteLength(JSON.stringify(merged)) > MAX_ROOM_SCENE_BYTES
+        )
+          throw new SceneInputError(capMessage)
+
+        const roomOutcome = await applyServerElements(rooms, id, indexed)
+        if (roomOutcome === "over-cap") throw new SceneInputError(capMessage)
+        if (roomOutcome === "no-room") {
+          await saveRoomScene(db, id, merged)
+          listUpdates.notify(SCENES_CHANGED)
+        }
+        listUpdates.notify(LISTS_CHANGED)
+        return json({
+          status: "applied",
+          message:
+            "Applied directly. Open tabs update live with the new elements.",
+          elements: merged.filter((element) => !element.isDeleted).length,
+          changes,
+          url: drawingUrl(id),
+        })
+      }
+
+      // Proposal mode (apply: false): check cap for library placements, then wait for Apply.
+      const merged = withEdit(current, rawElements)
       if (
         library.elements.length &&
         (merged.length > MAX_ROOM_ELEMENTS ||
           Buffer.byteLength(JSON.stringify(merged)) > MAX_ROOM_SCENE_BYTES)
       )
-        throw new SceneInputError(
-          `The drawing would be over ${MAX_ROOM_ELEMENTS.toLocaleString("en")} elements or ${MAX_ROOM_SCENE_BYTES / 1024 / 1024} MB.`,
-        )
+        throw new SceneInputError(capMessage)
       const edit = drawingEdits.propose({
         drawingId: id,
         userId: member.id,
         client: member.client,
         summary,
         base: plan.base,
-        elements,
-        changes: plan.changes.concat(library.changes),
+        elements: rawElements,
+        changes,
       })
       listUpdates.notify(EDITS_CHANGED)
       const decided = await drawingEdits.wait(edit.id, member.id, EDIT_WAIT_MS)
@@ -888,6 +965,149 @@ Read the drawing with read_drawing first, and refer to its elements by the [id â
         ? folderPaths(await listFolders(db, member.id)).get(folderId)
         : undefined
       return json({ id, folder: folder ?? null, url: drawingUrl(id) })
+    },
+  )
+
+  server.registerTool(
+    "rename_drawing",
+    {
+      title: "Rename drawing",
+      description: "Changes the name of an existing drawing.",
+      inputSchema: z.object({
+        id: z
+          .string()
+          .describe("A drawing id from list_drawings or search_drawings."),
+        name: z.string().trim().min(1).max(200).describe("The new name."),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ id, name }) => {
+      try {
+        await updateDrawingFields(db, member.id, id, { name })
+      } catch (error) {
+        if (error instanceof Error && error.message === "Drawing not found") {
+          throw new Error(
+            "No drawing has that id. Find one with list_drawings or search_drawings.",
+          )
+        }
+        throw error
+      }
+      listUpdates.notify()
+      return json({ id, name, url: drawingUrl(id) })
+    },
+  )
+
+  server.registerTool(
+    "duplicate_drawing",
+    {
+      title: "Duplicate drawing",
+      description:
+        'Creates a copy of an existing drawing (including its images) in the same folder and Space. Defaults to "<name> (copy)" unless name is provided.',
+      inputSchema: z.object({
+        id: z
+          .string()
+          .describe("A drawing id from list_drawings or search_drawings."),
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe('Optional name for the copy. Defaults to "<name> (copy)".'),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+    },
+    async ({ id, name }) => {
+      let copy: { id: string; name: string }
+      try {
+        copy = await copyDrawing(
+          db,
+          member.id,
+          id,
+          await roomElements(rooms, id),
+        )
+      } catch (error) {
+        if (error instanceof Error && error.message === "Drawing not found") {
+          throw new Error(
+            "No drawing has that id. Find one with list_drawings or search_drawings.",
+          )
+        }
+        throw error
+      }
+      if (name && name !== copy.name) {
+        await updateDrawingFields(db, member.id, copy.id, { name })
+        copy = { ...copy, name }
+      }
+      listUpdates.notify()
+      return json({ id: copy.id, name: copy.name, url: drawingUrl(copy.id) })
+    },
+  )
+
+  server.registerTool(
+    "move_drawing_to_team",
+    {
+      title: "Move drawing to Team",
+      description:
+        "Moves one of your Private drawings into the Team Space (one-way), optionally into a Team folder. Requires Team access.",
+      inputSchema: z.object({
+        id: z
+          .string()
+          .describe(
+            "A Private drawing id from list_drawings or search_drawings.",
+          ),
+        folderId: z
+          .string()
+          .optional()
+          .describe(
+            "Optional Team folder id from list_folders. Leave out to place at the top of Team.",
+          ),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+      },
+    },
+    async ({ id, folderId }) => {
+      try {
+        await moveToTeam(
+          db,
+          member.id,
+          { type: "drawing", id },
+          folderId ?? null,
+        )
+      } catch (error) {
+        if (error instanceof Error && error.message === "Drawing not found") {
+          throw new Error(
+            "No Private drawing has that id. Only your own Private drawings can move to Team.",
+          )
+        }
+        if (error instanceof Error && error.message === "Folder not found") {
+          throw new Error(
+            "No Team folder has that id. Find one with list_folders.",
+          )
+        }
+        throw error
+      }
+      await moveRoomToTeam(rooms, id)
+      listUpdates.notify()
+      const folder = folderId
+        ? folderPaths(await listFolders(db, member.id)).get(folderId)
+        : undefined
+      return json({
+        id,
+        space: "team" as const,
+        folder: folder ?? null,
+        url: drawingUrl(id),
+      })
     },
   )
 

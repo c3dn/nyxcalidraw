@@ -11,6 +11,7 @@ import {
   SCENE_UNREADABLE_CLOSE_REASON,
 } from "./protocol"
 import {
+  applyServerElements,
   closeAllRooms,
   createRoomRegistry,
   endLinkRoom,
@@ -2070,4 +2071,35 @@ test("a permission change sends link visitors to rejoin, not the owner", async (
   expect(ada.closes).toEqual([{ code: 1000, reason: "Rejoin" }])
   expect(visitor.closes).toEqual([{ code: 1000, reason: "Rejoin" }])
   expect(rosterOf(owen.sent.at(-1))).toEqual(["Owen"])
+})
+
+test("applyServerElements merges into a live room, broadcasts to every seat, and flushes", async () => {
+  const registry = recordingRegistry([element("a", 1, { index: "a0" })])
+  expect(
+    await applyServerElements(registry, ROOM, [
+      element("b", 1, { index: "a1" }),
+    ]),
+  ).toBe("no-room")
+
+  const ada = fakePeer("peer-ada")
+  const grace = fakePeer("peer-grace")
+  await joinRoom(registry, ROOM, ada, member("Ada"))
+  await joinRoom(registry, ROOM, grace, guest)
+
+  const outcome = await applyServerElements(registry, ROOM, [
+    element("a", 2, { index: "a0", extra: "edited" }),
+    element("b", 1, { index: "a1" }),
+  ])
+
+  expect(outcome).toBe("applied")
+  expect(elementsOf(framesOf(ada, "SCENE_UPDATE").at(-1))).toEqual([
+    element("a", 2, { index: "a0", extra: "edited" }),
+    element("b", 1, { index: "a1" }),
+  ])
+  expect(elementsOf(framesOf(grace, "SCENE_UPDATE").at(-1))).toEqual([
+    element("a", 2, { index: "a0", extra: "edited" }),
+    element("b", 1, { index: "a1" }),
+  ])
+  expect(registry.writes).toHaveLength(1)
+  expect(idsOf(registry.writes[0])).toEqual(["a", "b"])
 })

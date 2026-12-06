@@ -3,7 +3,7 @@ title: "Excaliself MCP: connect Claude and other AI clients"
 description: Let Claude.ai, Claude Code, Claude Desktop, and other MCP clients find, read, create, import, change, export, comment on, and trash drawings, with every drawing change applied only by you.
 ---
 
-Excaliself has an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`.
+Excaliself has an [MCP](https://modelcontextprotocol.io) server at `/mcp` (with `/api/mcp` kept as an alias).
 Your AI client brings the model, so the instance needs no LLM API key.
 
 Clients connect in one of two ways:
@@ -142,14 +142,8 @@ client still works, but you can't open the app.
   pass `libraryItems: [{ id, x, y }]` to `create_drawing` or `edit_drawing`.
   `x` and `y` set the top-left corner of each copy. Items with images can't
   be placed, because the library does not keep image files.
-- `edit_drawing` proposes a change to an existing drawing: shapes, text, and
-  arrows to add, change, or remove. Nothing changes until you click **Apply**.
-  See [Change a drawing](#change-a-drawing). `get_drawing_edit` tells the
-  client whether you applied it.
-- `create_folder` makes a folder in your private space or in Team, optionally
-  inside another folder.
-- `move_drawing` moves a drawing into a folder, or to the top of its space. A
-  drawing cannot move between your private space and Team.
+- `edit_drawing` edits an existing drawing: shapes, text, arrows, Mermaid flowcharts, and Team library items to add, change, or remove. By default (`apply: true`) edits apply immediately and sync live to open tabs; pass `apply: false` to propose a preview card that waits for **Apply** (checked with `get_drawing_edit`).
+- `rename_drawing`, `duplicate_drawing`, `create_folder`, `move_drawing`, and `move_drawing_to_team` organize and copy drawings across folders or from Private to Team.
 - `trash_drawing` and `trash_folder` move a drawing, or a folder with
   everything in it, to the trash. `restore_drawing` and `restore_folder` take
   them out again.

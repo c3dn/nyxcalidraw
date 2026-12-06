@@ -8,6 +8,8 @@ import {
   EDITS_CHANGED,
   LIBRARY_CHANGED,
   LISTS_CHANGED,
+  SCENES_CHANGED,
+  SCENES_CHANGED_EVENT,
   SIGNED_OUT_CLOSE_CODE,
 } from "./protocol"
 import { useListUpdates } from "./use-list-updates"
@@ -107,6 +109,21 @@ test("a comments change refetches only comments", () => {
 
   act(() => sockets[0].receive(COMMENTS_CHANGED))
   expect(invalidatedKeys()).toEqual([["comments"]])
+})
+
+test("a scenes change dispatches the scene sync event without refetching lists", () => {
+  const { invalidate, invalidatedKeys } = renderListUpdates()
+  act(() => sockets[0].open())
+  invalidate.mockClear()
+  const onScene = vi.fn()
+  window.addEventListener(SCENES_CHANGED_EVENT, onScene)
+  try {
+    act(() => sockets[0].receive(SCENES_CHANGED))
+    expect(onScene).toHaveBeenCalledTimes(1)
+    expect(invalidatedKeys()).toEqual([])
+  } finally {
+    window.removeEventListener(SCENES_CHANGED_EVENT, onScene)
+  }
 })
 
 test("a change during this tab's own mutation waits for it to settle", async () => {

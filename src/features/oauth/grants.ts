@@ -33,11 +33,15 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"])
 const secret = (prefix = "") =>
   `${prefix}${randomBytes(32).toString("base64url")}`
 
+export const MCP_PATHS = ["/mcp", "/api/mcp"] as const
+export type McpPath = (typeof MCP_PATHS)[number]
+
 /** The MCP endpoint's URL: the resource every token is for. */
-export const mcpResource = (origin: string) => `${origin}/api/mcp`
+export const mcpResource = (origin: string, path: McpPath = "/mcp") =>
+  `${origin}${path}`
 
 /**
- * Whether a client's `resource` (RFC 8707) names this MCP endpoint.
+ * Whether a client's `resource` (RFC 8707) names one of our MCP endpoints.
  * Compared in canonical form: lowercase host, no default port, no trailing
  * slash. Clients may leave it out.
  */
@@ -49,7 +53,11 @@ export function isOurResource(resource: string | undefined, origin: string) {
     return `${url.origin}${url.pathname.replace(/\/+$/, "")}`
   }
   try {
-    return canonical(resource) === canonical(mcpResource(origin))
+    const target = canonical(resource)
+    if (!target) return false
+    return MCP_PATHS.some(
+      (path) => target === canonical(mcpResource(origin, path)),
+    )
   } catch {
     return false
   }

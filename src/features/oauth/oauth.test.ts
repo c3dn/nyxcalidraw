@@ -15,7 +15,14 @@ import {
 } from "./grants"
 
 vi.mock("@/env", () => ({ env: {} }))
-const { register, token } = await import("./endpoints")
+const {
+  mcpPreflight,
+  protectedResourceMetadata,
+  protectedResourceMetadataUrl,
+  register,
+  token,
+  withMcpCors,
+} = await import("./endpoints")
 
 const ORIGIN = "https://draw.example.com"
 const CALLBACK = "https://claude.ai/api/mcp/auth_callback"
@@ -287,8 +294,73 @@ test("an authorization request needs a registered redirect URI and S256 PKCE", a
   expect(
     await checkAuthorizeRequest(
       db,
+      { ...valid, resource: `${ORIGIN}/mcp` },
+      ORIGIN,
+    ),
+  ).toMatchObject({ kind: "ok", clientName: "Claude", state: "123" })
+  expect(
+    await checkAuthorizeRequest(
+      db,
+      { ...valid, resource: `${ORIGIN}/mcp/` },
+      ORIGIN,
+    ),
+  ).toMatchObject({ kind: "ok", clientName: "Claude", state: "123" })
+  expect(
+    await checkAuthorizeRequest(
+      db,
       { ...valid, resource: "https://other.example/api/mcp" },
       ORIGIN,
     ),
   ).toMatchObject({ kind: "error" })
+})
+
+test("protected resource metadata and CORS cover both /mcp and /api/mcp", async () => {
+  expect(protectedResourceMetadataUrl(ORIGIN, "/mcp")).toBe(
+    `${ORIGIN}/.well-known/oauth-protected-resource/mcp`,
+  )
+  expect(protectedResourceMetadataUrl(ORIGIN, "/api/mcp")).toBe(
+    `${ORIGIN}/.well-known/oauth-protected-resource/api/mcp`,
+  )
+
+  const shortMeta = await protectedResourceMetadata(
+    new Request(`${ORIGIN}/.well-known/oauth-protected-resource/mcp`),
+    "/mcp",
+  ).json()
+  expect(shortMeta).toMatchObject({
+    resource: `${ORIGIN}/mcp`,
+    authorization_servers: [ORIGIN],
+    resource_name: "Nyxcalidraw",
+  })
+
+  const apiMeta = await protectedResourceMetadata(
+    new Request(`${ORIGIN}/.well-known/oauth-protected-resource/api/mcp`),
+    "/api/mcp",
+  ).json()
+  expect(apiMeta).toMatchObject({
+    resource: `${ORIGIN}/api/mcp`,
+    authorization_servers: [ORIGIN],
+  })
+
+  const preflightRes = mcpPreflight()
+  expect(preflightRes.status).toBe(204)
+  expect(preflightRes.headers.get("access-control-allow-origin")).toBe("*")
+  expect(preflightRes.headers.get("access-control-allow-methods")).toContain(
+    "DELETE",
+  )
+  expect(preflightRes.headers.get("access-control-expose-headers")).toContain(
+    "WWW-Authenticate",
+  )
+
+  const wrapped = withMcpCors(
+    Response.json(
+      { ok: true },
+      { status: 401, headers: { "WWW-Authenticate": "Bearer" } },
+    ),
+  )
+  expect(wrapped.status).toBe(401)
+  expect(wrapped.headers.get("www-authenticate")).toBe("Bearer")
+  expect(wrapped.headers.get("access-control-allow-origin")).toBe("*")
+  expect(wrapped.headers.get("access-control-expose-headers")).toContain(
+    "WWW-Authenticate",
+  )
 })

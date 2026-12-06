@@ -16,7 +16,10 @@ import type {
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
+import type { SceneElement } from "@/features/collab/protocol"
+import { reconcileElements } from "@/features/collab/reconcile"
 import { parseFileUpload } from "@/features/collab/room-files"
+import { SCENES_CHANGED_EVENT } from "@/features/list-updates/protocol"
 import { drawingShareQueryOptions } from "@/features/shares/queries"
 import { m } from "@/paraglide/messages"
 import { drawingQueryOptions, drawingsQueryOptions } from "./queries"
@@ -235,6 +238,66 @@ export function useReloadSceneAfterRoom(
   }, [reloading, excalidrawAPI, drawingId, queryClient])
 
   return reloading
+}
+
+/**
+ * Reconciles server-originated direct edits (e.g. MCP) into an open solo
+ * Private canvas without clobbering in-progress local edits.
+ */
+export function useSyncExternalScene(
+  drawingId: string,
+  enabled: boolean,
+  excalidrawAPI: ExcalidrawImperativeAPI | null,
+) {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!enabled || !excalidrawAPI) return
+    let cancelled = false
+    const sync = () => {
+      void queryClient
+        .fetchQuery({ ...drawingQueryOptions(drawingId), staleTime: 0 })
+        .then((drawing) => {
+          if (cancelled || !drawing) return
+          const { initialData, isDataCorrupt } = buildInitialSceneData(drawing)
+          if (isDataCorrupt || !initialData.elements) return
+          const local =
+            excalidrawAPI.getSceneElementsIncludingDeleted() as unknown as SceneElement[]
+          const remote = initialData.elements as unknown as SceneElement[]
+          const localById = new Map(local.map((el) => [el.id, el]))
+          const appState = excalidrawAPI.getAppState()
+          const reconciled = reconcileElements(local, remote, {
+            editingTextElement: appState.editingTextElement,
+            resizingElement: appState.resizingElement,
+            newElement: appState.newElement,
+          })
+          const changed =
+            reconciled.length !== local.length ||
+            reconciled.some((el) => {
+              const prev = localById.get(el.id)
+              return (
+                !prev ||
+                prev.version !== el.version ||
+                prev.versionNonce !== el.versionNonce
+              )
+            })
+          if (!changed) return
+          excalidrawAPI.addFiles(Object.values(initialData.files ?? {}))
+          excalidrawAPI.updateScene({
+            elements: restoreElements(
+              reconciled as unknown as ExcalidrawElement[],
+              null,
+            ),
+            captureUpdate: CaptureUpdateAction.NEVER,
+          })
+        })
+        .catch(() => {})
+    }
+    window.addEventListener(SCENES_CHANGED_EVENT, sync)
+    return () => {
+      cancelled = true
+      window.removeEventListener(SCENES_CHANGED_EVENT, sync)
+    }
+  }, [drawingId, enabled, excalidrawAPI, queryClient])
 }
 
 /** `onOverCap` gets images the server refused: the drawing's image cap is full. */

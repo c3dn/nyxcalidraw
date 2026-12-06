@@ -177,7 +177,7 @@ function NewTokenDialog({
             <CopyBox label={m.settings_tokens_token_label()} value={token} />
             <CopyBox
               label={m.settings_tokens_claude_code_label()}
-              value={`claude mcp add --transport http nyxcalidraw ${window.location.origin}/api/mcp --header "Authorization: Bearer ${token}"`}
+              value={`claude mcp add --transport http nyxcalidraw ${window.location.origin}/mcp --header "Authorization: Bearer ${token}"`}
             />
             <DialogFooter>
               <Button size="sm" onClick={close}>
@@ -238,7 +238,7 @@ function NewTokenDialog({
   )
 }
 
-function CopyBox({ label, value }: { label: string; value: string }) {
+export function CopyBox({ label, value }: { label: string; value: string }) {
   const { copied, copy } = useCopy()
 
   return (

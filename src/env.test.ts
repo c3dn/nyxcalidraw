@@ -73,3 +73,16 @@ test.each(["0", "-1", "3.5", "many"])(
     )
   },
 )
+
+test("BLOG_EMBED_ORIGINS keeps only the origin of each entry", async () => {
+  vi.stubEnv("PREVIEW_MODE", "true")
+  vi.stubEnv(
+    "BLOG_EMBED_ORIGINS",
+    "https://nyxta.dev/cms, http://localhost:5173/",
+  )
+  const { env } = await import("./env")
+  expect(env.BLOG_EMBED_ORIGINS).toEqual([
+    "https://nyxta.dev",
+    "http://localhost:5173",
+  ])
+})

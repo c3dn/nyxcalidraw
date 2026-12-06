@@ -10,7 +10,7 @@ export const Route = createFileRoute(
 )({
   server: {
     handlers: {
-      GET: ({ request }) => protectedResourceMetadata(request),
+      GET: ({ request }) => protectedResourceMetadata(request, "/api/mcp"),
       OPTIONS: preflight,
     },
   },
