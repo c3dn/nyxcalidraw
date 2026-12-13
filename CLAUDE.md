@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # excaliself
 
 ## Agent skills
