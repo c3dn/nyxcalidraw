@@ -1,0 +1,23 @@
+schema_version: 1
+repo: c3dn/nyxcalidraw
+visibility: public
+kind: platform
+owner: nyxta-core
+description: Self-hosted collaborative whiteboard fork of excaliself (Nyxcalidraw) with OIDC-only auth, blog SVG export API, and MCP server.
+private_bindings: c3dn/nyxta-cloud:services.yaml
+runbook: docs/deployment.md
+services:
+  - id: draw
+    name: Draw
+    category: platform
+    status: active
+    environment: prod
+    criticality: P1-Prod
+    hosting: self-hosted
+    auth: Public+Keycloak
+    endpoints:
+      - https://draw.nyxta.dev
+    runbook: docs/adr/0004-internal-blog-integration.md
+    depends_on:
+      - postgresql
+    tech_stack: TanStack Start, React 19, Excalidraw, PostgreSQL, Better Auth (OIDC)
